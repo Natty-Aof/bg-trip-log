@@ -36,7 +36,10 @@ button{font:inherit;min-height:46px;border-radius:10px;border:1px solid var(--li
 .hint{font-size:14px;color:var(--mut);margin:8px 2px 0}
 .hint.bad{color:var(--bad)}
 .gps{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--g2);border-radius:10px;padding:8px 8px 8px 12px;margin-top:12px;font-size:14px}
-.gps.ok{font-weight:600}.gps button{min-height:40px;background:var(--card)}
+.gps.ok{font-weight:600}.gps.low{background:#ffe3dc;color:#8a2a1b}.gps button{min-height:40px;background:var(--card)}
+.map{margin-top:8px;border-radius:10px;overflow:hidden;border:1px solid var(--line);position:relative}
+.map iframe{display:block;width:100%;height:220px;border:0}
+.map p{margin:0;padding:8px 12px;font-size:13px;color:var(--mut);background:var(--card)}
 details{margin-top:14px;border-top:1px dashed var(--line);padding-top:6px}
 summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
 nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);z-index:5}
@@ -96,7 +99,8 @@ nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
   <div class="card">
     <div class="seg"><button data-t="depart" type="button">ออกจาก</button><button data-t="arrive" type="button">ถึง</button></div>
     <p class="hint" id="nextHint"></p>
-    <div class="gps" id="gps"><span id="gpsTxt">ยังไม่ได้จับพิกัด</span><button id="gpsBtn" type="button">จับพิกัด</button></div>
+    <div class="gps" id="gps"><span id="gpsTxt">ยังไม่ได้จับพิกัด</span><button id="gpsBtn" type="button">จับพิกัดใหม่</button></div>
+    <div id="gpsMap"></div>
     <label>สถานที่<input id="fPlace" list="placeList" autocomplete="off" placeholder="เช่น ออฟฟิศ, สนามกอล์ฟ..., ท่าเรือ"></label>
     <datalist id="placeList"></datalist>
     <div class="row2">
@@ -308,12 +312,21 @@ function hints(){
     else h.textContent = 'ไมล์ครั้งก่อน: '+fmt(num(last.mileage));
   } else h.textContent = '';
 }
+function showMap(p, note){
+  if (!p) { F('gpsMap').innerHTML = ''; return; }
+  const q = (+p.lat)+','+(+p.lng);
+  F('gpsMap').innerHTML = '<div class="map"><iframe title="ตำแหน่งที่จับได้" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q='+q+'&z=17&output=embed"></iframe>'
+    + '<p>'+esc(note || 'ตรวจดูว่าหมุดอยู่ตรงที่จริงหรือไม่ ถ้าไม่ตรง กด "จับพิกัดใหม่"')+' · <a href="https://maps.google.com/?q='+q+'" target="_blank" rel="noopener">เปิดใน Google Maps</a></p></div>';
+}
 function getGps(){
-  gpsPos = null; const box = F('gps'); box.className = 'gps'; F('gpsTxt').textContent = 'กำลังจับพิกัด…';
+  gpsPos = null; const box = F('gps'); box.className = 'gps'; F('gpsTxt').textContent = 'กำลังจับพิกัด…'; showMap(null);
   if (!navigator.geolocation) { F('gpsTxt').textContent = 'อุปกรณ์นี้จับพิกัดไม่ได้'; return; }
   navigator.geolocation.getCurrentPosition(p => {
     gpsPos = { lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6), acc:Math.round(p.coords.accuracy) };
-    box.className = 'gps ok'; F('gpsTxt').textContent = 'ได้พิกัดแล้ว ±'+gpsPos.acc+' ม.';
+    const low = gpsPos.acc > 100;
+    box.className = 'gps ' + (low ? 'low' : 'ok');
+    F('gpsTxt').textContent = low ? 'พิกัดคลาดเคลื่อนสูง ±'+gpsPos.acc+' ม. — ออกไปที่โล่งแล้วจับใหม่' : 'ได้พิกัดแล้ว ±'+gpsPos.acc+' ม.';
+    showMap(gpsPos, low ? 'สัญญาณ GPS อ่อน หมุดอาจไม่ตรง แนะนำให้จับพิกัดใหม่' : '');
     if (!F('fPlace').value) { const n = nearPlace(gpsPos); if (n) { F('fPlace').value = n; F('gpsTxt').textContent += ' · ใกล้ '+n; } }
   }, err => { F('gpsTxt').textContent = err.code === 1 ? 'ไม่ได้อนุญาตตำแหน่ง — เปิดสิทธิ์ Location ให้เบราว์เซอร์' : 'จับพิกัดไม่สำเร็จ ลองกดอีกครั้ง'; },
   { enableHighAccuracy:true, timeout:20000, maximumAge:30000 });
@@ -343,7 +356,7 @@ function saveEntry(){
     driver: old ? old.driver : st.driver, branch: old ? old.branch : st.branch, boss: old ? old.boss : st.boss, bank: old ? old.bank : st.bank,
     synced: false, rev: ((old && old.rev) || 0) + 1, deleted: false
   });
-  if (gpsPos && (!old || !hasGps(old))) Object.assign(e, gpsPos);
+  if (gpsPos) Object.assign(e, gpsPos);
   if (!old && !gpsPos) Object.assign(e, { lat:'', lng:'', acc:'' });
   e.backdated = Math.abs(new Date(e.date+'T'+e.time) - new Date(e.recordedAt)) > 30*60000;
   if (!old) S.entries.push(e);
@@ -361,6 +374,7 @@ function editEntry(id){
   F('expBox').open = EXP.some(k => num(e[k]) > 0);
   F('cancelEdit').hidden = false; F('saveBtn').textContent = 'บันทึกการแก้ไข';
   F('gpsTxt').textContent = hasGps(e) ? 'ใช้พิกัดเดิมของรายการนี้' : 'รายการนี้ไม่มีพิกัด'; gpsPos = null;
+  F('gps').className = 'gps'; showMap(hasGps(e) ? e : null, 'ตำแหน่งที่บันทึกไว้เดิม (กด "จับพิกัดใหม่" ถ้าต้องการแทนที่)');
   hints(); scrollTo({ top:0, behavior:'smooth' });
 }
 function delEntry(id){
