@@ -135,6 +135,16 @@ nav button[hidden]{display:none}
 <section id="tab-log" class="tab">
   <div class="card">
     <label style="margin:0 0 10px">รถคันที่ใช้<select id="fPlate"></select></label>
+    <p class="hint" id="spareHint" hidden></p>
+    <div id="spareBox" class="card" hidden style="background:var(--g2);margin:0 0 12px">
+      <b>เพิ่มรถสำรอง / รถชั่วคราว</b>
+      <label>ทะเบียนรถสำรอง *<input id="spPlate" list="spareList" autocomplete="off" placeholder="เช่น กก 1234 (รถเช่า)"></label>
+      <datalist id="spareList"></datalist>
+      <label>ใช้แทนรถคัน<select id="spSub"></select></label>
+      <label>เหตุผล<select id="spReason"><option>อุบัติเหตุ</option><option>รถหลักเข้าซ่อม/เข้าศูนย์</option><option>อื่นๆ</option></select></label>
+      <label>รายละเอียดเพิ่มเติม<input id="spNote" placeholder="เช่น ชนท้ายที่บายพาส รถเช่าจาก..."></label>
+      <div class="row2"><button id="spOk" class="primary" type="button" style="margin-top:12px">ใช้รถคันนี้</button><button id="spCancel" type="button" style="margin-top:12px">ยกเลิก</button></div>
+    </div>
     <div class="seg"><button data-t="depart" type="button">ออกจาก</button><button data-t="arrive" type="button">ถึง</button></div>
     <p class="hint" id="nextHint"></p>
     <div class="gps" id="gps"><span id="gpsTxt">ยังไม่ได้จับพิกัด</span><button id="gpsBtn" type="button">จับพิกัดใหม่</button></div>
@@ -310,8 +320,19 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const KEY = 'bgtrip.v1';
 const def = () => ({ settings:{plate:'',branch:'',driver:'',boss:'',bank:'',api:CONFIG.API_URL}, entries:[], meta:{}, dirtyMeta:[], auth:null, users:null });
 const me = () => S.auth && S.auth.user;
-const vehicles = () => S.vehicles && S.vehicles.length ? S.vehicles
+const fleet = () => S.vehicles && S.vehicles.length ? S.vehicles
   : (S.settings.plate ? [{ plate:S.settings.plate, branch:S.settings.branch, keeper:S.settings.driver, boss:S.settings.boss, bank:S.settings.bank }] : []);
+/* รถสำรอง: เพิ่มเองในเครื่อง + ที่เคยถูกบันทึกเป็นรถสำรอง (มีช่อง sub) */
+function spares(){
+  const out = new Map(), f = fleet();
+  (S.spares || []).forEach(x => out.set(x.plate, x));
+  sorted(live().filter(e => e.sub)).forEach(e => out.set(e.plate, { plate:e.plate, sub:e.sub, reason:e.subReason || '' }));
+  return [...out.values()].filter(x => !f.some(v => v.plate === x.plate)).map(x => {
+    const m = f.find(v => v.plate === x.sub) || {};
+    return { plate:x.plate, spare:true, sub:x.sub, reason:x.reason, branch:m.branch || '', keeper:m.keeper || '', boss:m.boss || '', bank:'' };
+  });
+}
+const vehicles = () => [...fleet(), ...spares()];
 const vehOf = p => vehicles().find(v => v.plate === p);
 function curPlate(){
   const vs = vehicles(); if (!vs.length) return '';
@@ -361,6 +382,7 @@ function compute(plate, ym){
   t.fuelCount = list.filter(e => num(e.fuelFleet) > 0 || num(e.fuelCash) > 0).length;
   t.otherExp = t.toll + t.fine + t.water + t.elec + t.lodge + t.other;
   t.expTotal = t.fuelAmt + t.otherExp;
+  t.cashTotal = t.fuelCash + t.otherExp; /* เงินที่ต้องเบิก (ไม่รวม Fleet Card) */
   t.flagCount = rows.reduce((a, r) => a + r.flags.filter(f => f !== 'ไม่มีพิกัด GPS').length, 0);
   t.days = [...new Set(list.map(e => e.date))];
   return t;
@@ -377,7 +399,7 @@ function autoWork(c){
 function vInfo(plate, rows){
   const last = [...rows].reverse().find(r => r.e.driver)?.e || {};
   const v = vehOf(plate) || {};
-  return { plate, branch: v.branch || last.branch || '', driver: v.keeper || last.driver || '', boss: v.boss || last.boss || '', bank: v.bank || last.bank || '' };
+  return { plate, plateLbl: plate + (v.spare ? ' (รถสำรองแทน '+v.sub+(v.reason?' · '+v.reason:'')+')' : ''), branch: v.branch || last.branch || '', driver: v.keeper || last.driver || '', boss: v.boss || last.boss || '', bank: v.spare ? 'เงินสด (รถสำรอง)' : (v.bank || last.bank || '') };
 }
 const appr = (plate, date) => S.meta['appr|'+plate+'|'+date];
 
@@ -401,6 +423,10 @@ function resetForm(){
   F('fWith').value = ''; drawChips();
   if (last && curType === 'depart') { F('fMile').value = last.mileage; if (last.type === 'arrive') F('fPlace').value = last.place; }
   F('expBox').open = false;
+  const sv = vehOf(curPlate()) || {};
+  F('fFuelType').value = sv.spare ? 'cash' : 'fleet';
+  F('spareHint').hidden = !sv.spare;
+  F('spareHint').textContent = sv.spare ? 'รถสำรองแทน '+sv.sub+(sv.reason?' ('+sv.reason+')':'')+' — เติมน้ำมันให้เลือก "เงินสด" และเก็บใบเสร็จไว้เบิก' : '';
   hints(); getGps();
 }
 function hints(){
@@ -459,6 +485,7 @@ function saveEntry(){
     fuelFleet: ft === 'fleet' ? fa : 0, fuelCash: ft === 'cash' ? fa : 0, liters: num(F('fLiters').value),
     toll: num(F('fToll').value), fine: num(F('fFine').value), water: num(F('fWater').value), elec: num(F('fElec').value),
     lodge: num(F('fLodge').value), other: num(F('fOther').value), otherNote: F('fOtherNote').value.trim(),
+    sub: old ? (old.sub || '') : (veh.spare ? veh.sub : ''), subReason: old ? (old.subReason || '') : (veh.spare ? veh.reason : ''),
     driver: old ? old.driver : veh.keeper || '', branch: old ? old.branch : veh.branch || '', boss: old ? old.boss : veh.boss || '', bank: old ? old.bank : veh.bank || '',
     synced: false, rev: ((old && old.rev) || 0) + 1, deleted: false
   });
@@ -539,14 +566,14 @@ function renderRep(){
   const ym = repSel().ym;
   const plates = [...new Set([...vehicles().map(v => v.plate), ...live().filter(e => inRange(e, ym)).map(e => e.plate)].filter(Boolean))];
   const cur = $('#rPlate').value || curPlate();
-  $('#rPlate').innerHTML = plates.map(p => { const v = vehOf(p); return '<option value="'+esc(p)+'"'+(p===cur?' selected':'')+'>'+esc(p+(v&&v.branch?' · '+v.branch:''))+'</option>'; }).join('');
+  $('#rPlate').innerHTML = plates.map(p => { const v = vehOf(p); return '<option value="'+esc(p)+'"'+(p===cur?' selected':'')+'>'+esc(p+(v&&v.spare?' (สำรองแทน '+v.sub+')':'')+(v&&v.branch?' · '+v.branch:''))+'</option>'; }).join('');
   const { plate } = repSel();
   if (!plate) { $('#sumBox').innerHTML = '<div class="card">ยังไม่มีข้อมูล</div>'; $('#dayBox').innerHTML = ''; return; }
   const c = compute(plate, ym), v = vInfo(plate, c.rows), m = S.meta['sum|'+plate+'|'+ym] || {};
-  $('#sumBox').innerHTML = '<div class="card"><b>'+esc(plate)+' · '+thMonth(ym)+'</b><div class="m hint">'+esc([v.branch, v.driver].filter(Boolean).join(' · '))+'</div>'
+  $('#sumBox').innerHTML = '<div class="card"><b>'+esc(v.plateLbl)+' · '+thMonth(ym)+'</b><div class="m hint">'+esc([v.branch, v.driver].filter(Boolean).join(' · '))+'</div>'
     + '<div class="stats" style="margin-top:10px">'
     + [['เลขไมล์ต้นเดือน',fmt(c.start)],['เลขไมล์ปลายเดือน',fmt(c.end)],['ระยะทางรวม (กม.)',fmt(c.total)],['จำนวน Job Order',c.jobs+' Job'],
-       ['น้ำมันที่เติม (ลิตร)',fmt(c.liters,2)],['ค่าน้ำมันรวม (บาท)',fmt(c.fuelAmt,2)],['จำนวนครั้งที่เติม',c.fuelCount+' ครั้ง'],['ค่าใช้จ่ายอื่น (บาท)',fmt(c.otherExp,2)]]
+       ['น้ำมันที่เติม (ลิตร)',fmt(c.liters,2)],['ค่าน้ำมันรวม (บาท)',fmt(c.fuelAmt,2)],['จำนวนครั้งที่เติม',c.fuelCount+' ครั้ง'],['ค่าใช้จ่ายอื่น (บาท)',fmt(c.otherExp,2)],['เงินสดที่ต้องเบิก (บาท)',fmt(c.cashTotal,2)],['เติมด้วยเงินสด (บาท)',fmt(c.fuelCash,2)]]
       .map(([l,x]) => '<div><span>'+l+'</span><b>'+x+'</b></div>').join('') + '</div>'
     + (c.flagCount ? '<div class="warn">มี '+c.flagCount+' จุดที่ควรตรวจสอบ (ดูป้ายสีส้มด้านล่าง) ก่อนส่งสำนักงานใหญ่</div>' : '') + '</div>';
   if (document.activeElement !== $('#rWork')) $('#rWork').value = m.work != null ? m.work : autoWork(c);
@@ -631,9 +658,9 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
   const ws = wb.addWorksheet('FM-HR-043 รายวัน', { pageSetup:{ paperSize:9, orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, margins:{ left:.3, right:.3, top:.4, bottom:.4, header:.2, footer:.2 } } });
   ws.columns = [10,7,26,8,24,13,10,10,10,10,9,9,8,8,9,9,14,16,22].map(w => ({ width:w }));
   ws.mergeCells('A1:S1'); Object.assign(ws.getCell('A1'), { value:'รายงานการปฏิบัติงานประจำวัน' }); ws.getCell('A1').font = { name:'Tahoma', size:14, bold:true }; ws.getCell('A1').alignment = { horizontal:'center' };
-  ws.mergeCells('A2:D2'); ws.getCell('A2').value = 'เลขทะเบียน : '+v.plate;
+  ws.mergeCells('A2:D2'); ws.getCell('A2').value = 'เลขทะเบียน : '+v.plateLbl;
   ws.mergeCells('E2:H2'); ws.getCell('E2').value = 'ฝ่าย / สาขา : '+v.branch;
-  ws.mergeCells('I2:N2'); ws.getCell('I2').value = 'จำนวนเบิกเงิน : '+(c.expTotal ? fmt(c.expTotal,2) : '-')+' บาท';
+  ws.mergeCells('I2:N2'); ws.getCell('I2').value = 'จำนวนเบิกเงิน : '+(c.cashTotal ? fmt(c.cashTotal,2) : '-')+' บาท';
   ws.mergeCells('O2:S2'); ws.getCell('O2').value = periodLbl(ym)+' : '+thMonth(ym);
   ['A2','E2','I2','O2'].forEach(a => ws.getCell(a).font = { name:'Tahoma', size:11, bold:true });
   const H = ['วันที่','เวลา','สถานที่','เวลารวม','รายละเอียดการทำงาน','เลขที่ JOB','เลขไมล์','ระยะทางรวม'];
@@ -682,7 +709,7 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
   sm.mergeCells('A2:F2'); put('A2', 'สรุปอัตโนมัติจากบันทึกการเดินทาง (FM-HR-043) และหลักฐานการเติมน้ำมันที่ช่างบันทึกในระบบ', { font:{ size:9 } });
   put('A3', 'ข้อมูลประจำรถ', { font:{ bold:true } });
   const red = { color:{ argb:'FFC00000' }, bold:true };
-  [[4,'ทะเบียนรถ',v.plate,'ฝ่าย/สาขา',v.branch,periodLbl(ym),thMonth(ym)],[5,'ชื่อผู้ดูแลรถ',v.driver,'ผู้บังคับบัญชา',v.boss,'Fleet Card ธนาคาร',v.bank]]
+  [[4,'ทะเบียนรถ',v.plateLbl,'ฝ่าย/สาขา',v.branch,periodLbl(ym),thMonth(ym)],[5,'ชื่อผู้ดูแลรถ',v.driver,'ผู้บังคับบัญชา',v.boss,'Fleet Card ธนาคาร',v.bank]]
     .forEach(([r, a, b, cc, d, e, f]) => { put('A'+r, a); put('B'+r, b, { font:red, al:{ horizontal:'center' } }); put('C'+r, cc); put('D'+r, d, { font:red }); put('E'+r, e); put('F'+r, f, { font:red, al:{ horizontal:'center' } }); sm.getRow(r).height = 26; });
   grid(4, 5);
   sm.mergeCells('A6:F6'); put('A6', 'สรุปการใช้รถและน้ำมัน', { font:{ bold:true, underline:true } });
@@ -721,12 +748,12 @@ function printForms(){
   const work = $('#rWork').value.split('\n').filter(s => s.trim());
   while (work.length < 8) work.push('');
   $('#printArea').innerHTML =
-    '<div class="pg"><h1>รายงานการปฏิบัติงานประจำวัน</h1><div class="hd"><span>เลขทะเบียน : <b>'+esc(v.plate)+'</b></span><span>ฝ่าย / สาขา : <b>'+esc(v.branch)+'</b></span><span>จำนวนเบิกเงิน : <b>'+(c.expTotal?fmt(c.expTotal,2):'-')+'</b> บาท</span><span>'+periodLbl(ym)+' : <b>'+thMonth(ym)+'</b></span></div>'
+    '<div class="pg"><h1>รายงานการปฏิบัติงานประจำวัน</h1><div class="hd"><span>เลขทะเบียน : <b>'+esc(v.plateLbl)+'</b></span><span>ฝ่าย / สาขา : <b>'+esc(v.branch)+'</b></span><span>จำนวนเบิกเงิน : <b>'+(c.cashTotal?fmt(c.cashTotal,2):'-')+'</b> บาท</span><span>'+periodLbl(ym)+' : <b>'+thMonth(ym)+'</b></span></div>'
     + '<table><thead><tr><th rowspan="2">วันที่</th><th rowspan="2">เวลา</th><th rowspan="2">สถานที่</th><th rowspan="2">เวลารวม</th><th rowspan="2">รายละเอียดการทำงาน</th><th rowspan="2">เลขที่ JOB</th><th rowspan="2">เลขไมล์</th><th rowspan="2">ระยะทางรวม</th><th colspan="8">รายละเอียดค่าใช้จ่าย</th><th rowspan="2">ผู้ปฏิบัติงาน</th><th rowspan="2">ผู้ตรวจสอบ<br>(ระดับผู้จัดการขึ้นไป)</th></tr>'
     + '<tr><th>เติมน้ำมัน Fleet Card</th><th>เติมน้ำมัน เงินสด</th><th>ค่าทางด่วน</th><th>ค่าปรับจราจร</th><th>ค่าน้ำ</th><th>ค่าไฟ</th><th>ค่าที่พัก</th><th>อื่นๆ</th></tr></thead><tbody>'+rows
     + '<tr><th colspan="7">รวม</th><th class="r">'+fmt(c.total)+'</th>'+['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<th class="r">'+m2(c[k])+'</th>').join('')+'<th></th><th></th></tr></tbody></table><div class="ft">'+FORM_REF+'</div></div>'
     + '<div class="pg sum"><h1>แบบสรุปการใช้รถ การใช้น้ำมัน และผลการปฏิบัติงานประจำเดือน</h1><p><b>ข้อมูลประจำรถ</b></p><table>'
-    + '<tr><td>ทะเบียนรถ</td><td><b>'+esc(v.plate)+'</b></td><td>ฝ่าย/สาขา</td><td><b>'+esc(v.branch)+'</b></td><td>'+periodLbl(ym)+'</td><td><b>'+thMonth(ym)+'</b></td></tr>'
+    + '<tr><td>ทะเบียนรถ</td><td><b>'+esc(v.plateLbl)+'</b></td><td>ฝ่าย/สาขา</td><td><b>'+esc(v.branch)+'</b></td><td>'+periodLbl(ym)+'</td><td><b>'+thMonth(ym)+'</b></td></tr>'
     + '<tr><td>ชื่อผู้ดูแลรถ</td><td><b>'+esc(v.driver)+'</b></td><td>ผู้บังคับบัญชา</td><td><b>'+esc(v.boss)+'</b></td><td>Fleet Card ธนาคาร</td><td><b>'+esc(v.bank)+'</b></td></tr></table>'
     + '<p><b><u>สรุปการใช้รถและน้ำมัน</u></b></p><table>'
     + '<tr><td>เลขไมล์ต้นเดือน (กม.)</td><td class="c"><b>'+c.start+'</b></td><td>เลขไมล์ปลายเดือน (กม.)</td><td class="c"><b>'+c.end+'</b></td></tr>'
@@ -748,16 +775,19 @@ function renderDash(){
   const brs = [...new Set(allPlates.map(brOf))], curBr = F('dBranch').value;
   F('dBranch').innerHTML = '<option value="">ทุกสาขา</option>' + brs.map(b => '<option'+(b===curBr?' selected':'')+'>'+esc(b)+'</option>').join('');
   const plates = allPlates.filter(p => !F('dBranch').value || brOf(p) === F('dBranch').value);
-  const rows = plates.map(p => { const c = compute(p, key); return { p, br: brOf(p), c, kml: c.liters > 0 && c.total > 0 ? c.total / c.liters : null, bkm: c.total > 0 && c.fuelAmt > 0 ? c.fuelAmt / c.total : null }; });
+  const rows = plates.map(p => { const c = compute(p, key); return { p, lbl: p + ((vehOf(p) || {}).spare ? ' (สำรอง)' : ''), br: brOf(p), c, kml: c.liters > 0 && c.total > 0 ? c.total / c.liters : null, bkm: c.total > 0 && c.fuelAmt > 0 ? c.fuelAmt / c.total : null }; });
   const T = k => rows.reduce((a, x) => a + (x.c[k] || 0), 0);
-  const km = T('total'), lit = T('liters'), amt = T('fuelAmt'), cnt = T('fuelCount'), oth = T('otherExp');
+  const km = T('total'), lit = T('liters'), amt = T('fuelAmt'), cnt = T('fuelCount'), oth = T('otherExp'), cashF = T('fuelCash');
   const an = [], add = (e, p, t, lvl) => an.push({ d:e ? e.date : r.to, tm:e ? e.time : '', p, who:e ? (e.drv || e.driver || '') : '', t, lvl: lvl || 2 });
   let noGps = 0;
   rows.forEach(x => {
+    const vx = vehOf(x.p) || {};
+    if (vx.spare && x.c.rows.length) add(x.c.rows[0].e, x.p, 'ใช้รถสำรองแทน '+vx.sub+(vx.reason?' ('+vx.reason+')':'')+' · '+fmt(x.c.total)+' กม. · เติมเงินสด '+fmt(x.c.fuelCash,2)+' บาท', 1);
     let lastFuelMile = null;
     x.c.rows.forEach(({ e, flags }, i) => {
       flags.forEach(f => { if (f === 'ไม่มีพิกัด GPS') noGps++; else add(e, x.p, f, /ลดลง|ไม่ต่อเนื่อง|GPS \(/.test(f) ? 3 : 2); });
       const fa = num(e.fuelFleet) + num(e.fuelCash), li = num(e.liters);
+      if (num(e.fuelCash) > 0 && !vx.spare) add(e, x.p, 'เติมน้ำมันด้วยเงินสด '+fmt(e.fuelCash,2)+' บาท ทั้งที่รถมี Fleet Card', 1);
       if (fa > 0 && !li) add(e, x.p, 'เติมน้ำมัน '+fmt(fa,2)+' บาท แต่ไม่ระบุลิตร');
       if (li > 0 && !fa) add(e, x.p, 'ระบุ '+fmt(li,2)+' ลิตร แต่ไม่มียอดเงิน');
       if (fa > 0 && li > 0) { const ppl = fa / li; if (ppl < 25 || ppl > 55) add(e, x.p, 'ราคาต่อลิตรผิดปกติ '+fmt(ppl,2)+' บาท/ลิตร (ตรวจยอดเงินหรือลิตร)', 3); }
@@ -784,17 +814,17 @@ function renderDash(){
     '<div class="card"><b>'+thMonth(key)+(F('dBranch').value?' · '+esc(F('dBranch').value):' · ทุกสาขา')+' · '+rows.length+' คัน</b>'
     + '<div class="kpi" style="margin-top:10px">'
     + [['ระยะทางรวม (กม.)',fmt(km)],['น้ำมันที่เติม (ลิตร)',fmt(lit,2)],['ค่าน้ำมันรวม (บาท)',fmt(amt,2)],['จำนวนครั้งที่เติม',fmt(cnt)+' ครั้ง'],
-       ['เฉลี่ย กม./ลิตร',lit&&km?fmt(km/lit,1):'-'],['ค่าน้ำมัน บาท/กม.',km&&amt?fmt(amt/km,2):'-'],['ค่าใช้จ่ายอื่น (บาท)',fmt(oth,2)],['จุดที่ต้องตรวจสอบ',an.length+' จุด']]
+       ['เฉลี่ย กม./ลิตร',lit&&km?fmt(km/lit,1):'-'],['ค่าน้ำมัน บาท/กม.',km&&amt?fmt(amt/km,2):'-'],['เติมด้วยเงินสด (บาท)',fmt(cashF,2)],['ค่าใช้จ่ายอื่น (บาท)',fmt(oth,2)],['จุดที่ต้องตรวจสอบ',an.length+' จุด']]
       .map(([l, v]) => '<div><span>'+l+'</span><b>'+v+'</b></div>').join('') + '</div>'
     + (noGps ? '<p class="hint">เช็คอินที่ไม่มีพิกัด GPS: '+noGps+' ครั้ง</p>' : '') + '</div>'
     + '<div class="card"><b>ค่าน้ำมันตามรถ</b>' + (rows.some(x => x.c.fuelAmt) ? rows.slice().sort((a, b) => b.c.fuelAmt - a.c.fuelAmt).map(x => '<div class="bar"><span>'+esc(x.p)+'</span><i style="width:'+Math.max(1, x.c.fuelAmt / maxAmt * 100)+'%"></i><em>'+fmt(x.c.fuelAmt)+' ฿</em></div>').join('') : '<p class="hint">ยังไม่มีการเติมน้ำมันในช่วงนี้</p>')
     + '<b style="display:block;margin-top:14px">ระยะทางตามรถ</b>' + rows.slice().sort((a, b) => b.c.total - a.c.total).map(x => '<div class="bar"><span>'+esc(x.p)+'</span><i style="width:'+Math.max(1, x.c.total / maxKm * 100)+'%"></i><em>'+fmt(x.c.total)+' กม.</em></div>').join('') + '</div>'
     + '<div class="card"><b>สรุปรายคัน</b><div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>สาขา</th><th class="n">กม.</th><th class="n">ลิตร</th><th class="n">ค่าน้ำมัน</th><th class="n">กม./ลิตร</th><th class="n">บาท/กม.</th><th class="n">เติม</th><th class="n">ตรวจสอบ</th></tr></thead><tbody>'
-    + rows.map(x => { const n = an.filter(a => a.p === x.p).length; return '<tr'+(x.low?' class="bad"':'')+'><td><b>'+esc(x.p)+'</b></td><td>'+esc(x.br)+'</td><td class="n">'+fmt(x.c.total)+'</td><td class="n">'+fmt(x.c.liters,2)+'</td><td class="n">'+fmt(x.c.fuelAmt,2)+'</td><td class="n">'+(x.kml!=null?fmt(x.kml,1):'-')+'</td><td class="n">'+(x.bkm!=null?fmt(x.bkm,2):'-')+'</td><td class="n">'+x.c.fuelCount+'</td><td class="n">'+(n?'<b style="color:var(--bad)">'+n+'</b>':'0')+'</td></tr>'; }).join('')
+    + rows.map(x => { const n = an.filter(a => a.p === x.p).length; return '<tr'+(x.low?' class="bad"':'')+'><td><b>'+esc(x.lbl)+'</b></td><td>'+esc(x.br)+'</td><td class="n">'+fmt(x.c.total)+'</td><td class="n">'+fmt(x.c.liters,2)+'</td><td class="n">'+fmt(x.c.fuelAmt,2)+'</td><td class="n">'+(x.kml!=null?fmt(x.kml,1):'-')+'</td><td class="n">'+(x.bkm!=null?fmt(x.bkm,2):'-')+'</td><td class="n">'+x.c.fuelCount+'</td><td class="n">'+(n?'<b style="color:var(--bad)">'+n+'</b>':'0')+'</td></tr>'; }).join('')
     + '</tbody></table></div></div>'
     + (dKeys.length ? '<div class="card"><b>ค่าน้ำมันรายวัน</b>' + dKeys.map(d => '<div class="bar"><span>'+thDate(d)+'</span><i style="width:'+Math.max(1, daily[d] / maxD * 100)+'%"></i><em>'+fmt(daily[d])+' ฿</em></div>').join('') + '</div>' : '')
     + '<div class="card"><b>ความผิดปกติที่ระบบตรวจพบ ('+an.length+')</b>'
-    + (an.length ? an.map(a => '<div class="an">'+(a.lvl >= 3 ? '<b>สำคัญ</b> · ' : '')+esc(a.p)+' · '+thDate(a.d)+(a.tm?' '+esc(a.tm)+' น.':'')+(a.who?' · '+esc(a.who):'')+'<br>'+esc(a.t)+'</div>').join('') : '<p class="hint">ไม่พบความผิดปกติในช่วงนี้</p>')
+    + (an.length ? an.map(a => '<div class="an">'+(a.lvl >= 3 ? '<b>สำคัญ</b> · ' : a.lvl <= 1 ? '<span class="tag">แจ้งให้ทราบ</span> ' : '')+esc(a.p)+' · '+thDate(a.d)+(a.tm?' '+esc(a.tm)+' น.':'')+(a.who?' · '+esc(a.who):'')+'<br>'+esc(a.t)+'</div>').join('') : '<p class="hint">ไม่พบความผิดปกติในช่วงนี้</p>')
     + '<p class="hint">เกณฑ์: ราคาน้ำมันนอกช่วง 25–55 บาท/ลิตร, เติมห่างกันไม่ถึง 150 กม., เติมเกิน 80 ลิตร, ใช้รถก่อน 06:00 หรือหลัง 20:00, วันอาทิตย์, วิ่งเกิน 300 กม./วัน, ไม่ปิดวันด้วย "ถึง", กม./ลิตร ต่ำกว่าค่ากลางเกิน 30%, รวมถึงไมล์ไม่ต่อเนื่องและไมล์ไม่สมกับระยะ GPS</p></div>';
 }
 
@@ -870,8 +900,11 @@ function navRoles(){ document.querySelector('nav [data-tab=dash]').hidden = !isR
 function afterLogin(){ navRoles(); $('#login').hidden = true; toast('สวัสดี '+me().name); resetForm(); renderLog(); sync(); }
 function logout(){ showTab('log'); if (S.entries.some(e => !e.synced) && !confirm('ยังมีรายการที่ยังไม่ได้ส่งเข้าระบบ ออกจากระบบตอนนี้ รายการจะยังอยู่ในเครื่องนี้ ต้องการออกไหม?')) return; S.auth = null; save(); navRoles(); showLogin(); }
 function fillPlates(){
-  const vs = vehicles(), cur = curPlate(), br = [...new Set(vs.map(v => v.branch || 'อื่นๆ'))];
-  F('fPlate').innerHTML = vs.length ? br.map(b => '<optgroup label="'+esc(b)+'">'+vs.filter(v => (v.branch || 'อื่นๆ') === b).map(v => '<option value="'+esc(v.plate)+'"'+(v.plate===cur?' selected':'')+'>'+esc(v.plate)+'</option>').join('')+'</optgroup>').join('') : '<option value="">ยังไม่มีรถในระบบ</option>';
+  const vs = fleet(), sp = spares(), cur = curPlate(), br = [...new Set(vs.map(v => v.branch || 'อื่นๆ'))];
+  const o = v => '<option value="'+esc(v.plate)+'"'+(v.plate===cur?' selected':'')+'>'+esc(v.plate+(v.spare?' (แทน '+v.sub+')':''))+'</option>';
+  F('fPlate').innerHTML = (vs.length ? br.map(b => '<optgroup label="'+esc(b)+'">'+vs.filter(v => (v.branch || 'อื่นๆ') === b).map(o).join('')+'</optgroup>').join('') : '<option value="">ยังไม่มีรถในระบบ</option>')
+    + '<optgroup label="รถสำรอง / รถชั่วคราว">' + sp.map(o).join('') + '<option value="__spare">＋ ใช้รถสำรอง (กรณีอุบัติเหตุ/รถเข้าซ่อม)</option></optgroup>';
+  F('spareList').innerHTML = sp.map(v => '<option value="'+esc(v.plate)+'">').join('');
 }
 function fillSettings(){ fillEmpLists();
   const sv = S.vehicles && S.vehicles.length;
@@ -888,7 +921,22 @@ document.querySelectorAll('nav button').forEach(b => b.addEventListener('click',
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { setType(b.dataset.t); hints(); }));
 F('gpsBtn').addEventListener('click', getGps);
 F('fWith').addEventListener('change', addWith);
-F('fPlate').addEventListener('change', () => { S.cur = F('fPlate').value; save(); resetForm(); renderLog(); });
+F('fPlate').addEventListener('change', () => {
+  if (F('fPlate').value === '__spare') {
+    F('spSub').innerHTML = fleet().map(v => '<option value="'+esc(v.plate)+'">'+esc(v.plate+(v.branch?' · '+v.branch:''))+'</option>').join('');
+    const prev = S.cur && (vehOf(S.cur) || {}).spare ? null : S.cur; if (prev) F('spSub').value = prev;
+    F('spPlate').value = ''; F('spNote').value = ''; F('spareBox').hidden = false; F('spPlate').focus(); return;
+  }
+  F('spareBox').hidden = true; S.cur = F('fPlate').value; save(); resetForm(); renderLog();
+});
+F('spCancel').addEventListener('click', () => { F('spareBox').hidden = true; fillPlates(); });
+F('spOk').addEventListener('click', () => {
+  const pl = F('spPlate').value.trim(); if (!pl) { toast('ใส่ทะเบียนรถสำรอง'); return; }
+  if (fleet().some(v => v.plate === pl)) { toast('ทะเบียนนี้เป็นรถในระบบอยู่แล้ว เลือกจากรายการได้เลย'); return; }
+  const reason = F('spReason').value + (F('spNote').value.trim() ? ': '+F('spNote').value.trim() : '');
+  S.spares = (S.spares || []).filter(x => x.plate !== pl).concat([{ plate:pl, sub:F('spSub').value, reason }]);
+  S.cur = pl; save(); F('spareBox').hidden = true; resetForm(); renderLog(); toast('ใช้รถสำรอง '+pl+' แทน '+F('spSub').value);
+});
 F('fWith').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); addWith(); } });
 F('lUser').addEventListener('change', setLoginMode);
 F('lGo').addEventListener('click', doLogin);
