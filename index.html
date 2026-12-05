@@ -67,7 +67,7 @@ nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#10201b;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
 #toast.show{opacity:1}
 #printArea{display:none}
-nav button[hidden]{display:none}
+nav button[hidden],.acts[hidden]{display:none}
 .scroll{overflow-x:auto;max-width:100%}nav button{white-space:nowrap;font-size:15px;padding:0 4px}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .kpi div{background:var(--card);padding:12px}.kpi span{display:block;font-size:13px;color:var(--mut)}.kpi b{font-size:24px;font-variant-numeric:tabular-nums}
@@ -207,7 +207,7 @@ nav button[hidden]{display:none}
     <button id="rAuto" class="ghost" type="button" style="margin-top:8px">สร้างใหม่จากบันทึก</button>
     <label>หมายเหตุ<textarea id="rRemark" rows="3"></textarea></label>
   </div>
-  <div class="acts">
+  <div class="acts" hidden>
     <button id="xlsBtn" class="primary" type="button">ดาวน์โหลด Excel</button>
     <button id="prtBtn" type="button">พิมพ์ / PDF</button>
   </div>
@@ -327,14 +327,14 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const KEY = 'bgtrip.v1';
 const def = () => ({ settings:{plate:'',branch:'',driver:'',boss:'',bank:'',api:CONFIG.API_URL}, entries:[], meta:{}, dirtyMeta:[], auth:null, users:null });
 const me = () => S.auth && S.auth.user;
-const fleet = () => S.vehicles && S.vehicles.length ? S.vehicles
+const fleet = () => S.vehicles && S.vehicles.length ? S.vehicles.filter(v => inMyBranch(v.branch))
   : (S.settings.plate ? [{ plate:S.settings.plate, branch:S.settings.branch, keeper:S.settings.driver, boss:S.settings.boss, bank:S.settings.bank }] : []);
 /* รถสำรอง: เพิ่มเองในเครื่อง + ที่เคยถูกบันทึกเป็นรถสำรอง (มีช่อง sub) */
 function spares(){
   const out = new Map(), f = fleet();
   (S.spares || []).forEach(x => out.set(x.plate, x));
   sorted(live().filter(e => e.sub)).forEach(e => out.set(e.plate, { plate:e.plate, sub:e.sub, reason:e.subReason || '' }));
-  return [...out.values()].filter(x => !f.some(v => v.plate === x.plate)).map(x => {
+  return [...out.values()].filter(x => !f.some(v => v.plate === x.plate) && (!f.length || f.some(v => v.plate === x.sub))).map(x => {
     const m = f.find(v => v.plate === x.sub) || {};
     return { plate:x.plate, spare:true, sub:x.sub, reason:x.reason, branch:m.branch || '', keeper:m.keeper || '', boss:m.boss || '', bank:'' };
   });
@@ -347,8 +347,16 @@ function curPlate(){
   const mine = me() && vs.find(v => v.branch === me().branch);
   return (mine || vs[0]).plate;
 }
-const isRev = () => !!me() && ['rev','admin'].includes(me().role);
-const canEdit = e => isRev() || (me() && (e.by ? e.by === me().code : (e.drv || e.driver) === me().name));
+/* บทบาท: tech = ช่าง/ผู้ขับ, clerk = แอดมินสาขา (ทำรายงาน/พิมพ์), rev = หัวหน้า/ผู้ตรวจสอบ, admin = ผู้จัดการเขต (ทุกสาขา) */
+const role = () => (me() && me().role) || 'tech';
+const isAdmin = () => role() === 'admin';
+const isRev = () => ['rev','admin'].includes(role());            // รับรองรายวันได้
+const isStaff = () => ['clerk','rev','admin'].includes(role());  // ดูรายงานทั้งสาขา / พิมพ์ / แดชบอร์ด
+const ROLE_TH = { tech:'ช่าง/ผู้ขับ', clerk:'แอดมินสาขา', rev:'หัวหน้า/ผู้ตรวจสอบ', admin:'ผู้จัดการเขต (ทุกสาขา)' };
+const myBranch = () => (me() && me().branch) || '';
+const inMyBranch = br => isAdmin() || !myBranch() || !br || br === myBranch();
+const entryBranch = e => e.branch || ((S.vehicles || []).find(v => v.plate === e.plate) || {}).branch || '';
+const canEdit = e => (isStaff() && inMyBranch(entryBranch(e))) || (me() && (e.by ? e.by === me().code : (e.drv || e.driver) === me().name));
 let S = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { const x = Object.assign(def(), d); if (!x.settings.api) x.settings.api = CONFIG.API_URL; return x; } } catch(e) {} return def(); })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { toast('บันทึกในเครื่องไม่สำเร็จ'); } };
 const live = () => S.entries.filter(e => !e.deleted);
@@ -571,7 +579,8 @@ let workTimer;
 const repSel = () => ({ plate: $('#rPlate').value, ym: keyOf($('#rFrom').value, $('#rTo').value) });
 function renderRep(){
   const ym = repSel().ym;
-  const plates = [...new Set([...vehicles().map(v => v.plate), ...live().filter(e => inRange(e, ym)).map(e => e.plate)].filter(Boolean))];
+  const plates = [...new Set([...vehicles().map(v => v.plate), ...live().filter(e => inRange(e, ym) && inMyBranch(entryBranch(e))).map(e => e.plate)].filter(Boolean))];
+  $('.acts').hidden = !isStaff();
   const cur = $('#rPlate').value || curPlate();
   $('#rPlate').innerHTML = plates.map(p => { const v = vehOf(p); return '<option value="'+esc(p)+'"'+(p===cur?' selected':'')+'>'+esc(p+(v&&v.spare?' (สำรองแทน '+v.sub+')':'')+(v&&v.branch?' · '+v.branch:''))+'</option>'; }).join('');
   const { plate } = repSel();
@@ -644,6 +653,7 @@ async function sync(pullYm){
 /* ===== Excel ===== */
 function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 async function exportXlsx(){
+  if (!isStaff()) return toast('การพิมพ์/ดาวน์โหลดรายงาน สำหรับแอดมินสาขาและหัวหน้า');
   const { plate, ym } = repSel(); if (!plate) return toast('ยังไม่มีข้อมูล');
   try { if (!window.ExcelJS) { toast('กำลังเตรียมไฟล์ Excel…'); await loadScript(EXCELJS_URL); } }
   catch (e) { return toast('โหลดตัวสร้าง Excel ไม่ได้ ตรวจอินเทอร์เน็ต'); }
@@ -744,6 +754,7 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
 
 /* ===== พิมพ์ ===== */
 function printForms(){
+  if (!isStaff()) return toast('การพิมพ์/ดาวน์โหลดรายงาน สำหรับแอดมินสาขาและหัวหน้า');
   const { plate, ym } = repSel(); if (!plate) return;
   saveSumMeta();
   const c = compute(plate, ym), v = vInfo(plate, c.rows), g = groupDays(c), m2 = x => x ? fmt(x,2) : '';
@@ -775,12 +786,13 @@ function printForms(){
 /* ===== แดชบอร์ด ===== */
 function renderDash(){
   const box = $('#dashBox'); if (!box) return;
-  if (!isRev()) { box.innerHTML = '<div class="card">แดชบอร์ดสำหรับผู้ตรวจสอบเท่านั้น</div>'; return; }
+  if (!isStaff()) { box.innerHTML = '<div class="card">แดชบอร์ดสำหรับแอดมินสาขาและหัวหน้าเท่านั้น</div>'; return; }
   const key = keyOf(F('dFrom').value, F('dTo').value), r = rangeOf(key);
   const brOf = p => (vehOf(p) || {}).branch || (sorted(live().filter(e => e.plate === p)).pop() || {}).branch || 'อื่นๆ';
-  const allPlates = [...new Set([...vehicles().map(v => v.plate), ...live().filter(e => inRange(e, key)).map(e => e.plate)].filter(Boolean))];
+  const allPlates = [...new Set([...vehicles().map(v => v.plate), ...live().filter(e => inRange(e, key)).map(e => e.plate)].filter(Boolean))].filter(p => inMyBranch(brOf(p)));
   const brs = [...new Set(allPlates.map(brOf))], curBr = F('dBranch').value;
-  F('dBranch').innerHTML = '<option value="">ทุกสาขา</option>' + brs.map(b => '<option'+(b===curBr?' selected':'')+'>'+esc(b)+'</option>').join('');
+  F('dBranch').innerHTML = isAdmin() ? '<option value="">ทุกสาขา</option>' + brs.map(b => '<option'+(b===curBr?' selected':'')+'>'+esc(b)+'</option>').join('') : '<option value="">'+esc(myBranch() || 'สาขาของฉัน')+'</option>';
+  F('dBranch').disabled = !isAdmin();
   const plates = allPlates.filter(p => !F('dBranch').value || brOf(p) === F('dBranch').value);
   const rows = plates.map(p => { const c = compute(p, key); return { p, lbl: p + ((vehOf(p) || {}).spare ? ' (สำรอง)' : ''), br: brOf(p), c, kml: c.liters > 0 && c.total > 0 ? c.total / c.liters : null, bkm: c.total > 0 && c.fuelAmt > 0 ? c.fuelAmt / c.total : null }; });
   const T = k => rows.reduce((a, x) => a + (x.c[k] || 0), 0);
@@ -818,7 +830,7 @@ function renderDash(){
   const daily = {}; rows.forEach(x => x.c.rows.forEach(({ e }) => { const fa = num(e.fuelFleet) + num(e.fuelCash); if (fa) daily[e.date] = (daily[e.date] || 0) + fa; }));
   const dKeys = Object.keys(daily).sort(), maxD = Math.max(1, ...Object.values(daily));
   box.innerHTML =
-    '<div class="card"><b>'+thMonth(key)+(F('dBranch').value?' · '+esc(F('dBranch').value):' · ทุกสาขา')+' · '+rows.length+' คัน</b>'
+    '<div class="card"><b>'+thMonth(key)+(F('dBranch').value?' · '+esc(F('dBranch').value):isAdmin()?' · ทุกสาขา':' · สาขา'+esc(myBranch()))+' · '+rows.length+' คัน</b>'
     + '<div class="kpi" style="margin-top:10px">'
     + [['ระยะทางรวม (กม.)',fmt(km)],['น้ำมันที่เติม (ลิตร)',fmt(lit,2)],['ค่าน้ำมันรวม (บาท)',fmt(amt,2)],['จำนวนครั้งที่เติม',fmt(cnt)+' ครั้ง'],
        ['เฉลี่ย กม./ลิตร',lit&&km?fmt(km/lit,1):'-'],['ค่าน้ำมัน บาท/กม.',km&&amt?fmt(amt/km,2):'-'],['เติมด้วยเงินสด (บาท)',fmt(cashF,2)],['ค่าใช้จ่ายอื่น (บาท)',fmt(oth,2)],['จุดที่ต้องตรวจสอบ',an.length+' จุด']]
@@ -837,7 +849,8 @@ function renderDash(){
 
 /* ===== ตั้งค่า / แท็บ ===== */
 const SF = [['sPlate','plate'],['sBranch','branch'],['sDriver','driver'],['sBoss','boss'],['sBank','bank'],['sApi','api']];
-const empAll = () => S.users && S.users.length ? S.users.map(u => [u.code, u.name, u.position, u.branch]) : EMP;
+const empEvery = () => S.users && S.users.length ? S.users.map(u => [u.code, u.name, u.position, u.branch]) : EMP;
+const empAll = () => empEvery().filter(e => !me() || inMyBranch(e[3]));
 function fillEmpLists(){
   const opt = e => '<option value="'+esc(e[1])+'" label="'+esc(e[0]+' · '+e[2]+' · '+e[3])+'">';
   $('#empList').innerHTML = empAll().map(opt).join('');
@@ -859,8 +872,9 @@ function addWith(){
 /* ===== เข้าสู่ระบบ ===== */
 let loginMode = 'pin';
 function showLogin(msg){
-  const list = empAll().slice().sort((a, b) => String(a[3]).localeCompare(String(b[3])) || String(a[1]).localeCompare(String(b[1]), 'th'));
-  F('lUser').innerHTML = '<option value="">— เลือกชื่อของคุณ —</option>' + list.map(e => '<option value="'+esc(e[0])+'">'+esc(e[1]+' ('+e[0]+') · '+e[3])+'</option>').join('');
+  const list = empEvery().slice().sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'th'));
+  const brs = [...new Set(list.map(e => e[3] || 'อื่นๆ'))].sort();
+  F('lUser').innerHTML = '<option value="">— เลือกชื่อของคุณ —</option>' + brs.map(b => '<optgroup label="สาขา'+esc(b)+'">' + list.filter(e => (e[3] || 'อื่นๆ') === b).map(e => '<option value="'+esc(e[0])+'">'+esc(e[1]+' ('+e[0]+')')+'</option>').join('') + '</optgroup>').join('');
   F('lErr').textContent = msg || ''; F('lPin').value = ''; F('lNew1').value = ''; F('lNew2').value = '';
   setLoginMode(); $('#login').hidden = false;
 }
@@ -878,7 +892,7 @@ async function doLogin(){
   const code = F('lUser').value; F('lErr').textContent = '';
   if (!code) { F('lErr').textContent = 'เลือกชื่อก่อน'; return; }
   if (!S.settings.api) {
-    const e = empAll().find(x => x[0] === code);
+    const e = empEvery().find(x => x[0] === code);
     S.auth = { token:'', user:{ code, name:e[1], position:e[2], branch:e[3], role:/ผู้จัดการ|หัวหน้า/.test(e[2]) ? 'rev' : 'tech' } };
     save(); afterLogin(); return;
   }
@@ -903,8 +917,8 @@ async function doLogin(){
   finally { F('lGo').disabled = false; }
 }
 const LOGIN_ERR = { BADPIN:'รหัส PIN ไม่ถูกต้อง', LOCKED:'ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 10 นาที', NOPIN:'ยังไม่ได้ตั้งรหัส — ตั้งรหัสใหม่ด้านล่าง', HASPIN:'บัญชีนี้ตั้งรหัสไว้แล้ว', NOUSER:'ไม่พบชื่อนี้ในระบบ', INACTIVE:'บัญชีนี้ถูกปิดใช้งาน' };
-function navRoles(){ document.querySelector('nav [data-tab=dash]').hidden = !isRev(); }
-function afterLogin(){ navRoles(); $('#login').hidden = true; toast('สวัสดี '+me().name); resetForm(); renderLog(); sync(); }
+function navRoles(){ document.querySelector('nav [data-tab=dash]').hidden = !isStaff(); }
+function afterLogin(){ navRoles(); fillEmpLists(); fillPlates(); $('#login').hidden = true; toast('สวัสดี '+me().name); resetForm(); renderLog(); sync(); }
 function logout(){ showTab('log'); if (S.entries.some(e => !e.synced) && !confirm('ยังมีรายการที่ยังไม่ได้ส่งเข้าระบบ ออกจากระบบตอนนี้ รายการจะยังอยู่ในเครื่องนี้ ต้องการออกไหม?')) return; S.auth = null; save(); navRoles(); showLogin(); }
 function fillPlates(){
   const vs = fleet(), sp = spares(), cur = curPlate(), br = [...new Set(vs.map(v => v.branch || 'อื่นๆ'))];
@@ -948,7 +962,7 @@ function fillSettings(){ fillEmpLists();
     drawVehRows();
   }
   if (admin) { F('vehList').innerHTML = ''; } else
-  F('vehList').innerHTML = sv ? '<p class="hint">รถทั้งหมดในระบบ (แก้ไข/เพิ่มรถที่แท็บ Vehicles ใน Google Sheet)</p>' + S.vehicles.map(v => '<div class="m" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>'+esc(v.plate)+'</b> · '+esc(v.branch||'')+(v.keeper?' · ผู้ดูแล '+esc(v.keeper):'')+(v.bank?' · Fleet '+esc(v.bank):'')+'</div>').join('') : ''; SF.forEach(([i,k]) => F(i).value = S.settings[k] || ''); F('meTxt').textContent = me() ? me().name+' · '+me().code+' · '+(isRev()?'ผู้ตรวจสอบ':'ผู้ขับ') : 'ยังไม่ได้เข้าสู่ระบบ'; }
+  F('vehList').innerHTML = sv ? '<p class="hint">รถทั้งหมดในระบบ (แก้ไข/เพิ่มรถที่แท็บ Vehicles ใน Google Sheet)</p>' + S.vehicles.map(v => '<div class="m" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>'+esc(v.plate)+'</b> · '+esc(v.branch||'')+(v.keeper?' · ผู้ดูแล '+esc(v.keeper):'')+(v.bank?' · Fleet '+esc(v.bank):'')+'</div>').join('') : ''; SF.forEach(([i,k]) => F(i).value = S.settings[k] || ''); F('meTxt').textContent = me() ? me().name+' · '+me().code+' · '+(ROLE_TH[role()] || role())+(myBranch()?' · สาขา'+myBranch():'') : 'ยังไม่ได้เข้าสู่ระบบ'; }
 function showTab(t){
   document.querySelectorAll('.tab').forEach(s => s.hidden = s.id !== 'tab-'+t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
