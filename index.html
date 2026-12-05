@@ -167,14 +167,15 @@ nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
     <b>ข้อมูลประจำรถ</b>
     <label>ทะเบียนรถ *<input id="sPlate" placeholder="เช่น 3 ฒฒ 7261"></label>
     <label>ฝ่าย/สาขา<input id="sBranch" placeholder="เช่น ภูเก็ต"></label>
-    <label>ชื่อผู้ดูแลรถ / ผู้ขับ<input id="sDriver"></label>
-    <label>ผู้บังคับบัญชา<input id="sBoss"></label>
+    <label>ชื่อผู้ดูแลรถ / ผู้ขับ<input id="sDriver" list="empList" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสพนักงาน"></label>
+    <label>ผู้บังคับบัญชา<input id="sBoss" list="bossList" autocomplete="off"></label>
+    <datalist id="empList"></datalist><datalist id="bossList"></datalist>
     <label>Fleet Card ธนาคาร<input id="sBank" placeholder="เช่น กสิกร"></label>
   </div>
   <div class="card">
     <b>ผู้ใช้เครื่องนี้</b>
     <label>บทบาท<select id="sRole"><option value="tech">ช่าง / ผู้ขับ</option><option value="rev">ผู้ตรวจสอบ (ผู้จัดการขึ้นไป)</option></select></label>
-    <label>ชื่อผู้ตรวจสอบ (ใช้ตอนกดรับรอง)<input id="sReviewer"></label>
+    <label>ชื่อผู้ตรวจสอบ (ใช้ตอนกดรับรอง)<input id="sReviewer" list="bossList" autocomplete="off"></label>
   </div>
   <div class="card">
     <b>การเชื่อมต่อระบบกลาง</b>
@@ -198,6 +199,24 @@ nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
 /* ===== ตั้งค่า: ใส่ URL ของ GAS ตรงนี้ เพื่อให้ทุกเครื่องเชื่อมอัตโนมัติ ===== */
 const CONFIG = { API_URL: 'https://script.google.com/macros/s/AKfycbziJHDwgfiZ83BLVyKCphtUPh_GNGRSylRW_OkB__52OomrtHE5ackcH4bUbnOY2Mdmsw/exec' };
 const FORM_REF = 'FM-HR-043 Rev.01 09/2569';
+/* รายชื่อพนักงาน: [รหัส, ชื่อ-สกุล, ตำแหน่ง, สาขา] — เพิ่ม/แก้ได้ตรงนี้ */
+const EMP = [
+  ['54005','ณัฐรีญา ศิริมณี','ผู้จัดการอาวุโส','ภูเก็ต'],
+  ['63020','สิทธินันท์ สุจริต','หัวหน้าแผนก','ภูเก็ต'],
+  ['41001','วิมล นาคศรี','หัวหน้าแผนก','ภูเก็ต'],
+  ['44001','อาทิตย์ หุ่นประการ','หัวหน้าแผนก','ภูเก็ต'],
+  ['55002','ปานธวัฒน์ รอดเจริญ','เจ้าหน้าที่','ภูเก็ต'],
+  ['63003','โกวิทย์ สินธู','เจ้าหน้าที่','ภูเก็ต'],
+  ['63019','วุฒินันท์ บุญมณี','เจ้าหน้าที่','ภูเก็ต'],
+  ['66111','อรรถพล คงคชวรรณ์','พนักงาน','ภูเก็ต'],
+  ['68056','กิตติศักดิ์ เฟื่องฟุ้ง','พนักงาน','ภูเก็ต'],
+  ['67025','ณัฐกาญจน์ เตมะศิริ','เจ้าหน้าที่','ภูเก็ต'],
+  ['68046','ณปภัช เนียมสอาด','เจ้าหน้าที่','ภูเก็ต'],
+  ['68096','เขมจิรา อารีชล','เจ้าหน้าที่','ภูเก็ต'],
+  ['66146','จินตนาพร สังทับ','เจ้าหน้าที่','ภูเก็ต'],
+  ['65107','หทัยชนก จันทน์ดี','เจ้าหน้าที่','ภูเก็ต'],
+  ['67125','อนุวิทย์ ดำคง','เจ้าหน้าที่','ภูเก็ต'],
+];
 const EXCELJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
 
 const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -625,7 +644,12 @@ function printForms(){
 
 /* ===== ตั้งค่า / แท็บ ===== */
 const SF = [['sPlate','plate'],['sBranch','branch'],['sDriver','driver'],['sBoss','boss'],['sBank','bank'],['sRole','role'],['sReviewer','reviewer'],['sApi','api']];
-function fillSettings(){ SF.forEach(([i,k]) => F(i).value = S.settings[k] || (k === 'role' ? 'tech' : '')); }
+function fillEmpLists(){
+  const opt = e => '<option value="'+esc(e[1])+'" label="'+esc(e[0]+' · '+e[2]+' · '+e[3])+'">';
+  $('#empList').innerHTML = EMP.map(opt).join('');
+  $('#bossList').innerHTML = EMP.filter(e => /ผู้จัดการ|หัวหน้า/.test(e[2])).map(opt).join('');
+}
+function fillSettings(){ fillEmpLists(); SF.forEach(([i,k]) => F(i).value = S.settings[k] || (k === 'role' ? 'tech' : '')); }
 function showTab(t){
   document.querySelectorAll('.tab').forEach(s => s.hidden = s.id !== 'tab-'+t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
