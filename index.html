@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>บันทึกการใช้รถ FM-HR-043</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: เครื่องมือภาคสนาม ชัด ตัวใหญ่ กดง่ายด้วยนิ้วเดียว
+   IDEA: สมุดบันทึกไมล์หน้ารถ — ทุกเช็คอินคือหนึ่งบรรทัดในฟอร์ม FM-HR-043
+   PICTURE: การ์ดเช็คอินคือภาพหลัก ปุ่มใหญ่ ออกจาก/ถึง
+   COLOUR/TYPE: เขียวเข้ม Beyond Green, ขาว, เขียวมะนาวอ่อน, ส้มคอรัลสำหรับจุดต้องตรวจ / IBM Plex Sans Thai
+   LAYOUT: คอลัมน์เดียวบนมือถือ, แถบเมนูล่าง 3 แท็บ */
+:root{color-scheme:light dark;--g:#00463c;--g2:light-dark(#e6f5c8,#1d3b2f);--bg:light-dark(#f6f8f5,#0b1512);--card:light-dark(#fff,#13221d);--ink:light-dark(#10201b,#e8f0ec);--mut:light-dark(#5b6b65,#9db0a8);--line:light-dark(#d9e2dd,#2a3c35);--bad:#ff6f59}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'IBM Plex Sans Thai',Tahoma,sans-serif;padding-bottom:84px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px}
+.top b{font-size:18px;display:block}.top small{opacity:.85}
+.sync{font-size:13px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:99px;white-space:nowrap}
+main{max-width:760px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:18px;margin:22px 4px 10px}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 0}
+input,select,textarea{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-top:4px;min-height:46px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #8bc34a;outline-offset:1px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+button{font:inherit;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer}
+.primary{background:var(--g);color:#fff;border-color:var(--g);font-weight:700;width:100%;margin-top:16px;font-size:18px;min-height:56px}
+.ghost{background:transparent}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{min-height:64px;font-size:20px;font-weight:700}
+.seg button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.hint{font-size:14px;color:var(--mut);margin:8px 2px 0}
+.hint.bad{color:var(--bad)}
+.gps{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--g2);border-radius:10px;padding:8px 8px 8px 12px;margin-top:12px;font-size:14px}
+.gps.ok{font-weight:600}.gps button{min-height:40px;background:var(--card)}
+details{margin-top:14px;border-top:1px dashed var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);z-index:5}
+nav button{border:0;border-radius:0;min-height:62px;font-weight:600;color:var(--mut);background:none}
+nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
+:root[data-theme=dark] nav button.on,:root:not([data-theme=light]) nav button.on{color:light-dark(var(--g),#8bc34a)}
+.day{margin-bottom:12px}
+.day h3{font-size:15px;margin:0 4px 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.it{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px;align-items:start;padding:10px 12px;border-bottom:1px solid var(--line)}
+.it:last-child{border-bottom:0}
+.it .t{font-weight:700;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--g2);margin-right:6px}
+.tag.a{background:var(--g);color:#fff}
+.it .m{font-size:14px;color:var(--mut)}
+.it .km{font-weight:700;color:var(--g);white-space:nowrap}
+:root:not([data-theme=light]) .it .km{color:light-dark(var(--g),#8bc34a)}
+.flag{display:inline-block;font-size:12px;color:#fff;background:var(--bad);border-radius:6px;padding:0 6px;margin:3px 4px 0 0}
+.it .b{display:flex;flex-direction:column;gap:4px}.it .b button{min-height:34px;font-size:13px;padding:0 10px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.stats div{background:var(--card);padding:12px}.stats span{display:block;font-size:13px;color:var(--mut)}
+.stats b{font-size:24px;font-variant-numeric:tabular-nums}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:14px}.acts .primary{margin:0}
+.warn{background:#fff1ee;color:#8a2a1b;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px}
+:root[data-theme=dark] .warn{background:#3a1d18;color:#ffc9bf}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#10201b;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
+#toast.show{opacity:1}
+#printArea{display:none}
+@media(max-width:420px){.row3{grid-template-columns:1fr 1fr}.acts{grid-template-columns:1fr}}
+@media print{
+  body{padding:0;background:#fff;color:#000}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block;font:11px/1.3 Tahoma,sans-serif}
+  @page{size:A4 landscape;margin:8mm}
+  @page port{size:A4 portrait;margin:12mm}
+  .pg{page-break-after:always}.pg.sum{page:port}
+  .pg table{border-collapse:collapse;width:100%}
+  .pg td,.pg th{border:1px solid #000;padding:3px 4px;vertical-align:top}
+  .pg th{background:#eee;font-weight:700;text-align:center}
+  .pg .r{text-align:right}.pg .c{text-align:center}
+  .pg h1{font-size:16px;text-align:center;margin:0 0 6px}
+  .pg .hd{display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px}
+  .pg .ft{text-align:right;margin-top:6px}
+  .pg .work div{border-bottom:1px dashed #000;padding:4px 0;min-height:22px}
+  .pg .sign{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><b>บันทึกการใช้รถ</b><small id="hdrSub">ตั้งค่ารถก่อนเริ่มใช้งาน</small></div>
+  <span id="sync" class="sync">โหมดในเครื่อง</span>
+</header>
+
+<main>
+<!-- ============ แท็บบันทึก ============ -->
+<section id="tab-log" class="tab">
+  <div class="card">
+    <div class="seg"><button data-t="depart" type="button">ออกจาก</button><button data-t="arrive" type="button">ถึง</button></div>
+    <p class="hint" id="nextHint"></p>
+    <div class="gps" id="gps"><span id="gpsTxt">ยังไม่ได้จับพิกัด</span><button id="gpsBtn" type="button">จับพิกัด</button></div>
+    <label>สถานที่<input id="fPlace" list="placeList" autocomplete="off" placeholder="เช่น ออฟฟิศ, สนามกอล์ฟ..., ท่าเรือ"></label>
+    <datalist id="placeList"></datalist>
+    <div class="row2">
+      <label>วันที่<input type="date" id="fDate"></label>
+      <label>เวลา<input type="time" id="fTime"></label>
+    </div>
+    <label>เลขไมล์ (กม.)<input id="fMile" inputmode="numeric" autocomplete="off"></label>
+    <p class="hint" id="mileHint"></p>
+    <div class="row2">
+      <label>เลขที่ JOB<input id="fJob" inputmode="numeric" autocomplete="off"></label>
+      <label>รายละเอียดการทำงาน<input id="fDetail" list="detailList" autocomplete="off" placeholder="เช่น เช็คประจำเดือน"></label>
+    </div>
+    <datalist id="detailList"></datalist>
+    <details id="expBox">
+      <summary>ค่าใช้จ่าย (ถ้ามี)</summary>
+      <div class="row3">
+        <label>เติมน้ำมันด้วย<select id="fFuelType"><option value="fleet">Fleet Card</option><option value="cash">เงินสด</option></select></label>
+        <label>ค่าน้ำมัน (บาท)<input id="fFuelAmt" inputmode="decimal"></label>
+        <label>จำนวน (ลิตร)<input id="fLiters" inputmode="decimal"></label>
+      </div>
+      <div class="row3">
+        <label>ค่าทางด่วน<input id="fToll" inputmode="decimal"></label>
+        <label>ค่าปรับจราจร<input id="fFine" inputmode="decimal"></label>
+        <label>ค่าน้ำ<input id="fWater" inputmode="decimal"></label>
+        <label>ค่าไฟ<input id="fElec" inputmode="decimal"></label>
+        <label>ค่าที่พัก<input id="fLodge" inputmode="decimal"></label>
+        <label>อื่นๆ<input id="fOther" inputmode="decimal"></label>
+      </div>
+      <label>อื่นๆ คือ<input id="fOtherNote" placeholder="เช่น ค่าเรือเฟอร์รี่"></label>
+    </details>
+    <button id="saveBtn" class="primary" type="button">บันทึกเช็คอิน</button>
+    <button id="cancelEdit" class="ghost" type="button" hidden style="width:100%;margin-top:8px">ยกเลิกการแก้ไข</button>
+  </div>
+  <h2>บันทึกล่าสุด</h2>
+  <div id="logList"></div>
+</section>
+
+<!-- ============ แท็บรายงาน ============ -->
+<section id="tab-rep" class="tab" hidden>
+  <div class="card">
+    <div class="row2">
+      <label>ทะเบียนรถ<select id="rPlate"></select></label>
+      <label>เดือน<input type="month" id="rMonth"></label>
+    </div>
+    <button id="rRefresh" class="ghost" type="button" style="width:100%;margin-top:10px">ดึงข้อมูลล่าสุดจากระบบ</button>
+  </div>
+  <div id="sumBox"></div>
+  <div class="card">
+    <label>ลักษณะงาน/ภารกิจหลักที่ดำเนินการ (สร้างจากบันทึกให้อัตโนมัติ แก้ไขได้)<textarea id="rWork" rows="7"></textarea></label>
+    <button id="rAuto" class="ghost" type="button" style="margin-top:8px">สร้างใหม่จากบันทึก</button>
+    <label>หมายเหตุ<textarea id="rRemark" rows="3"></textarea></label>
+  </div>
+  <div class="acts">
+    <button id="xlsBtn" class="primary" type="button">ดาวน์โหลด Excel</button>
+    <button id="prtBtn" type="button">พิมพ์ / PDF</button>
+  </div>
+  <h2>รายละเอียดรายวัน</h2>
+  <div id="dayBox"></div>
+</section>
+
+<!-- ============ แท็บตั้งค่า ============ -->
+<section id="tab-set" class="tab" hidden>
+  <div class="card">
+    <b>ข้อมูลประจำรถ</b>
+    <label>ทะเบียนรถ *<input id="sPlate" placeholder="เช่น 3 ฒฒ 7261"></label>
+    <label>ฝ่าย/สาขา<input id="sBranch" placeholder="เช่น ภูเก็ต"></label>
+    <label>ชื่อผู้ดูแลรถ / ผู้ขับ<input id="sDriver"></label>
+    <label>ผู้บังคับบัญชา<input id="sBoss"></label>
+    <label>Fleet Card ธนาคาร<input id="sBank" placeholder="เช่น กสิกร"></label>
+  </div>
+  <div class="card">
+    <b>ผู้ใช้เครื่องนี้</b>
+    <label>บทบาท<select id="sRole"><option value="tech">ช่าง / ผู้ขับ</option><option value="rev">ผู้ตรวจสอบ (ผู้จัดการขึ้นไป)</option></select></label>
+    <label>ชื่อผู้ตรวจสอบ (ใช้ตอนกดรับรอง)<input id="sReviewer"></label>
+  </div>
+  <div class="card">
+    <b>การเชื่อมต่อระบบกลาง</b>
+    <label>URL ของ Google Apps Script (ว่าง = เก็บในเครื่องนี้อย่างเดียว)<input id="sApi" placeholder="https://script.google.com/macros/s/.../exec"></label>
+    <button id="sSave" class="primary" type="button">บันทึกการตั้งค่า</button>
+    <p class="hint" id="pendTxt"></p>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-tab="log" class="on" type="button">บันทึก</button>
+  <button data-tab="rep" type="button">รายงาน</button>
+  <button data-tab="set" type="button">ตั้งค่า</button>
+</nav>
+<div id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+{
+/* ===== ตั้งค่า: ใส่ URL ของ GAS ตรงนี้ เพื่อให้ทุกเครื่องเชื่อมอัตโนมัติ ===== */
+const CONFIG = { API_URL: 'https://script.google.com/macros/s/AKfycbziJHDwgfiZ83BLVyKCphtUPh_GNGRSylRW_OkB__52OomrtHE5ackcH4bUbnOY2Mdmsw/exec' };
+const FORM_REF = 'FM-HR-043 Rev.01 09/2569';
+const EXCELJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+
+const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const EXP = ['fuelFleet','fuelCash','liters','toll','fine','water','elec','lodge','other'];
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const nowHM = () => { const d = new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+const curYm = () => today().slice(0, 7);
+const thDate = s => { const [y,m,d] = s.split('-'); return d+'/'+m+'/'+String(+y+543).slice(2); };
+const thMonth = ym => { const [y,m] = ym.split('-'); return TH_M[+m-1]+'-'+String(+y+543).slice(2); };
+const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isFinite(n) ? n : 0; };
+const fmt = (n, d = 0) => (+n || 0).toLocaleString('th-TH', {minimumFractionDigits:d, maximumFractionDigits:d});
+const mins = t => { const [h,m] = String(t).split(':'); return (+h)*60 + (+m); };
+const hm = m => Math.floor(m/60)+':'+pad(m%60);
+const hasGps = e => e.lat !== '' && e.lat != null && isFinite(+e.lat) && +e.lat !== 0;
+const hav = (a, b) => { const R=6371, r=x=>x*Math.PI/180, dLa=r(b.lat-a.lat), dLo=r(b.lng-a.lng);
+  const h = Math.sin(dLa/2)**2 + Math.cos(r(+a.lat))*Math.cos(r(+b.lat))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ===== storage ===== */
+const KEY = 'bgtrip.v1';
+const def = () => ({ settings:{plate:'',branch:'',driver:'',boss:'',bank:'',role:'tech',reviewer:'',api:CONFIG.API_URL}, entries:[], meta:{}, dirtyMeta:[] });
+let S = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { const x = Object.assign(def(), d); if (!x.settings.api) x.settings.api = CONFIG.API_URL; return x; } } catch(e) {} return def(); })();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { toast('บันทึกในเครื่องไม่สำเร็จ'); } };
+const live = () => S.entries.filter(e => !e.deleted);
+const sorted = l => l.slice().sort((a,b) => (a.date+a.time+a.createdAt).localeCompare(b.date+b.time+b.createdAt));
+
+let tT;
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tT); tT=setTimeout(()=>t.classList.remove('show'),2600); }
+
+/* ===== คำนวณตามฟอร์ม ===== */
+function compute(plate, ym){
+  const list = sorted(live().filter(e => e.plate === plate && e.date.startsWith(ym)));
+  const rows = list.map((e, i) => {
+    const p = list[i-1], r = { e, dist:null, dur:null, gps:null, flags:[] };
+    if (p) {
+      r.dist = num(e.mileage) - num(p.mileage);
+      if (r.dist < 0) r.flags.push('เลขไมล์ลดลง');
+      if (e.type === 'depart' && r.dist > 0) r.flags.push('ไมล์ไม่ต่อเนื่อง +'+fmt(r.dist)+' กม.');
+      if (p.type === e.type) r.flags.push(e.type === 'depart' ? 'ออกจากซ้ำ (ขาด "ถึง")' : 'ถึงซ้ำ (ขาด "ออกจาก")');
+      if (e.type === 'arrive' && p.type === 'depart') {
+        if (p.date === e.date) r.dur = mins(e.time) - mins(p.time);
+        if (hasGps(e) && hasGps(p) && r.dist >= 0) {
+          const s = hav(p, e); r.gps = s;
+          if (r.dist + 1 < s * 0.9) r.flags.push('ไมล์น้อยกว่าระยะ GPS ('+fmt(s,1)+' กม.)');
+          else if (r.dist > s * 3 + 15) r.flags.push('ไมล์มากกว่าระยะ GPS มาก ('+fmt(s,1)+' กม.)');
+        }
+      }
+    }
+    if (!hasGps(e)) r.flags.push('ไม่มีพิกัด GPS');
+    if (e.backdated) r.flags.push('บันทึกย้อนหลัง');
+    return r;
+  });
+  const sum = k => list.reduce((a, e) => a + num(e[k]), 0);
+  const t = { rows, start: list.length ? num(list[0].mileage) : 0, end: list.length ? num(list[list.length-1].mileage) : 0 };
+  t.total = t.end - t.start;
+  t.jobs = new Set(list.map(e => String(e.jobNo || '').trim()).filter(Boolean)).size;
+  EXP.forEach(k => t[k] = sum(k));
+  t.fuelAmt = t.fuelFleet + t.fuelCash;
+  t.fuelCount = list.filter(e => num(e.fuelFleet) > 0 || num(e.fuelCash) > 0).length;
+  t.otherExp = t.toll + t.fine + t.water + t.elec + t.lodge + t.other;
+  t.expTotal = t.fuelAmt + t.otherExp;
+  t.flagCount = rows.reduce((a, r) => a + r.flags.filter(f => f !== 'ไม่มีพิกัด GPS').length, 0);
+  t.days = [...new Set(list.map(e => e.date))];
+  return t;
+}
+function autoWork(c){
+  const g = new Map();
+  c.rows.forEach(({e}) => {
+    const d = String(e.detail || '').trim(); if (!d) return;
+    if (!g.has(d)) g.set(d, []);
+    const p = String(e.place || '').trim(); if (e.type === 'arrive' && p && !g.get(d).includes(p)) g.get(d).push(p);
+  });
+  return [...g].map(([d, ps], i) => (i+1)+'. '+d+(ps.length ? '  '+ps.join('  ') : '')).join('\n');
+}
+function vInfo(plate, rows){
+  const last = [...rows].reverse().find(r => r.e.driver)?.e || {};
+  const own = S.settings.plate === plate ? S.settings : {};
+  return { plate, branch: last.branch || own.branch || '', driver: last.driver || own.driver || '', boss: last.boss || own.boss || '', bank: last.bank || own.bank || '' };
+}
+const appr = (plate, date) => S.meta['appr|'+plate+'|'+date];
+
+/* ===== ฟอร์มเช็คอิน ===== */
+let curType = 'depart', gpsPos = null, editingId = null;
+const F = id => $('#'+id);
+const lastOf = plate => sorted(live().filter(e => e.plate === plate)).pop();
+
+function setType(t){ curType = t; document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
+function resetForm(){
+  editingId = null; F('cancelEdit').hidden = true; F('saveBtn').textContent = 'บันทึกเช็คอิน';
+  const last = lastOf(S.settings.plate);
+  setType(last && last.type === 'depart' ? 'arrive' : 'depart');
+  ['fPlace','fJob','fDetail','fFuelAmt','fLiters','fToll','fFine','fWater','fElec','fLodge','fOther','fOtherNote'].forEach(i => F(i).value = '');
+  F('fDate').value = today(); F('fTime').value = nowHM();
+  F('fMile').value = '';
+  if (last && curType === 'depart') { F('fMile').value = last.mileage; if (last.type === 'arrive') F('fPlace').value = last.place; }
+  F('expBox').open = false;
+  hints(); getGps();
+}
+function hints(){
+  const last = lastOf(S.settings.plate);
+  F('nextHint').textContent = !last ? 'เริ่มบันทึกแรกของรถคันนี้' :
+    curType === 'arrive' ? 'กำลังเดินทางจาก "'+last.place+'" ตั้งแต่ '+last.time+' น. ('+thDate(last.date)+')' :
+    'บันทึกล่าสุด: '+(last.type==='arrive'?'ถึง':'ออกจาก')+' '+last.place+' เวลา '+last.time+' น.';
+  const m = num(F('fMile').value), h = F('mileHint');
+  h.className = 'hint';
+  if (last && !editingId) {
+    if (F('fMile').value && m < num(last.mileage)) { h.textContent = 'เลขไมล์น้อยกว่าครั้งก่อน ('+fmt(num(last.mileage))+')'; h.className = 'hint bad'; }
+    else if (F('fMile').value) h.textContent = 'ระยะทางจากบันทึกก่อน: '+fmt(m - num(last.mileage))+' กม.';
+    else h.textContent = 'ไมล์ครั้งก่อน: '+fmt(num(last.mileage));
+  } else h.textContent = '';
+}
+function getGps(){
+  gpsPos = null; const box = F('gps'); box.className = 'gps'; F('gpsTxt').textContent = 'กำลังจับพิกัด…';
+  if (!navigator.geolocation) { F('gpsTxt').textContent = 'อุปกรณ์นี้จับพิกัดไม่ได้'; return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    gpsPos = { lat:+p.coords.latitude.toFixed(6), lng:+p.coords.longitude.toFixed(6), acc:Math.round(p.coords.accuracy) };
+    box.className = 'gps ok'; F('gpsTxt').textContent = 'ได้พิกัดแล้ว ±'+gpsPos.acc+' ม.';
+    if (!F('fPlace').value) { const n = nearPlace(gpsPos); if (n) { F('fPlace').value = n; F('gpsTxt').textContent += ' · ใกล้ '+n; } }
+  }, err => { F('gpsTxt').textContent = err.code === 1 ? 'ไม่ได้อนุญาตตำแหน่ง — เปิดสิทธิ์ Location ให้เบราว์เซอร์' : 'จับพิกัดไม่สำเร็จ ลองกดอีกครั้ง'; },
+  { enableHighAccuracy:true, timeout:20000, maximumAge:30000 });
+}
+function nearPlace(p){
+  let best = null, bd = 0.3;
+  live().forEach(e => { if (hasGps(e) && e.place) { const d = hav(p, e); if (d < bd) { bd = d; best = e.place; } } });
+  return best;
+}
+function saveEntry(){
+  const st = S.settings;
+  if (!st.plate) { toast('กรุณาตั้งค่าทะเบียนรถก่อน'); showTab('set'); return; }
+  const place = F('fPlace').value.trim(), mile = F('fMile').value.trim();
+  if (!place) { toast('กรอกสถานที่'); F('fPlace').focus(); return; }
+  if (!mile || !isFinite(num(mile))) { toast('กรอกเลขไมล์'); F('fMile').focus(); return; }
+  const old = editingId ? S.entries.find(e => e.id === editingId) : null;
+  const last = lastOf(st.plate);
+  if (!old && last && num(mile) < num(last.mileage)) { toast('เลขไมล์น้อยกว่าครั้งก่อน กรุณาตรวจสอบ'); return; }
+  const ft = F('fFuelType').value, fa = num(F('fFuelAmt').value);
+  const now = new Date().toISOString();
+  const e = Object.assign(old || { id:uid(), createdAt:now, recordedAt:now }, {
+    plate: old ? old.plate : st.plate, date: F('fDate').value || today(), time: F('fTime').value || nowHM(), type: curType,
+    place, mileage: num(mile), jobNo: F('fJob').value.trim(), detail: F('fDetail').value.trim(),
+    fuelFleet: ft === 'fleet' ? fa : 0, fuelCash: ft === 'cash' ? fa : 0, liters: num(F('fLiters').value),
+    toll: num(F('fToll').value), fine: num(F('fFine').value), water: num(F('fWater').value), elec: num(F('fElec').value),
+    lodge: num(F('fLodge').value), other: num(F('fOther').value), otherNote: F('fOtherNote').value.trim(),
+    driver: old ? old.driver : st.driver, branch: old ? old.branch : st.branch, boss: old ? old.boss : st.boss, bank: old ? old.bank : st.bank,
+    synced: false, rev: ((old && old.rev) || 0) + 1, deleted: false
+  });
+  if (gpsPos && (!old || !hasGps(old))) Object.assign(e, gpsPos);
+  if (!old && !gpsPos) Object.assign(e, { lat:'', lng:'', acc:'' });
+  e.backdated = Math.abs(new Date(e.date+'T'+e.time) - new Date(e.recordedAt)) > 30*60000;
+  if (!old) S.entries.push(e);
+  save(); toast(old ? 'แก้ไขแล้ว' : (curType === 'depart' ? 'บันทึกออกเดินทางแล้ว' : 'บันทึกถึงที่หมายแล้ว'));
+  resetForm(); renderLog(); sync();
+}
+function editEntry(id){
+  const e = S.entries.find(x => x.id === id); if (!e) return;
+  showTab('log'); editingId = id; setType(e.type);
+  F('fPlace').value = e.place; F('fDate').value = e.date; F('fTime').value = e.time; F('fMile').value = e.mileage;
+  F('fJob').value = e.jobNo || ''; F('fDetail').value = e.detail || '';
+  F('fFuelType').value = num(e.fuelCash) > 0 ? 'cash' : 'fleet'; F('fFuelAmt').value = (num(e.fuelFleet) + num(e.fuelCash)) || '';
+  [['fLiters','liters'],['fToll','toll'],['fFine','fine'],['fWater','water'],['fElec','elec'],['fLodge','lodge'],['fOther','other']].forEach(([i,k]) => F(i).value = num(e[k]) || '');
+  F('fOtherNote').value = e.otherNote || '';
+  F('expBox').open = EXP.some(k => num(e[k]) > 0);
+  F('cancelEdit').hidden = false; F('saveBtn').textContent = 'บันทึกการแก้ไข';
+  F('gpsTxt').textContent = hasGps(e) ? 'ใช้พิกัดเดิมของรายการนี้' : 'รายการนี้ไม่มีพิกัด'; gpsPos = null;
+  hints(); scrollTo({ top:0, behavior:'smooth' });
+}
+function delEntry(id){
+  const e = S.entries.find(x => x.id === id); if (!e) return;
+  if (!confirm('ลบรายการ '+(e.type==='depart'?'ออกจาก':'ถึง')+' '+e.place+' เวลา '+e.time+' ?')) return;
+  e.deleted = true; e.synced = false; e.rev = (e.rev || 0) + 1; save(); renderLog(); renderRep(); sync();
+}
+
+/* ===== แสดงรายการ ===== */
+function itemHtml(r, tools){
+  const e = r.e;
+  const exp = [];
+  if (num(e.fuelFleet)) exp.push('น้ำมัน Fleet '+fmt(e.fuelFleet,2));
+  if (num(e.fuelCash)) exp.push('น้ำมันเงินสด '+fmt(e.fuelCash,2));
+  if (num(e.liters)) exp.push(fmt(e.liters,2)+' ลิตร');
+  [['toll','ทางด่วน'],['fine','ค่าปรับ'],['water','ค่าน้ำ'],['elec','ค่าไฟ'],['lodge','ที่พัก'],['other',e.otherNote||'อื่นๆ']].forEach(([k,l]) => { if (num(e[k])) exp.push(l+' '+fmt(e[k],2)); });
+  return '<div class="it"><div class="t">'+esc(e.time)+'</div><div>'
+    + '<span class="tag'+(e.type==='arrive'?' a':'')+'">'+(e.type==='depart'?'ออกจาก':'ถึง')+'</span><b>'+esc(e.place)+'</b>'
+    + '<div class="m">ไมล์ '+fmt(e.mileage)+(e.jobNo?' · JOB '+esc(e.jobNo):'')+(e.detail?' · '+esc(e.detail):'')
+    + (r.dur!=null?' · ใช้เวลา '+hm(r.dur):'')+(hasGps(e)?' · <a href="https://maps.google.com/?q='+(+e.lat)+','+(+e.lng)+'" target="_blank" rel="noopener">แผนที่</a>':'')+(e.synced?'':' · รอส่ง')+'</div>'
+    + (exp.length?'<div class="m">'+esc(exp.join(' · '))+'</div>':'')
+    + r.flags.map(f => '<span class="flag">'+esc(f)+'</span>').join('')
+    + '</div><div class="b">'+(e.type==='arrive'&&r.dist!=null?'<span class="km">+'+fmt(r.dist)+' กม.</span>':'')
+    + (tools?'<button data-ed="'+esc(e.id)+'" type="button">แก้ไข</button><button data-del="'+esc(e.id)+'" type="button">ลบ</button>':'')+'</div></div>';
+}
+function groupDays(c){ const g = {}; c.rows.forEach(r => (g[r.e.date] = g[r.e.date] || []).push(r)); return g; }
+function renderLog(){
+  const st = S.settings;
+  $('#hdrSub').textContent = st.plate ? st.plate+(st.branch?' · '+st.branch:'')+(st.driver?' · '+st.driver:'') : 'ตั้งค่ารถก่อนเริ่มใช้งาน';
+  const places = [...new Set(live().map(e => e.place).filter(Boolean))], dets = [...new Set(live().map(e => e.detail).filter(Boolean))];
+  $('#placeList').innerHTML = places.map(p => '<option value="'+esc(p)+'">').join('');
+  $('#detailList').innerHTML = dets.map(p => '<option value="'+esc(p)+'">').join('');
+  if (!st.plate) { $('#logList').innerHTML = '<div class="card">ไปที่ "ตั้งค่า" ใส่ทะเบียนรถและชื่อผู้ขับก่อน</div>'; return; }
+  const c = compute(st.plate, curYm()), g = groupDays(c), days = Object.keys(g).sort().reverse().slice(0, 5);
+  $('#logList').innerHTML = days.length ? days.map(d => {
+    const km = g[d].reduce((a, r) => a + (r.e.type === 'arrive' && r.dist > 0 ? r.dist : 0), 0);
+    return '<div class="day"><h3><span>'+thDate(d)+'</span><span>'+fmt(km)+' กม.'+(appr(st.plate,d)?' · รับรองแล้ว':'')+'</span></h3><div class="card" style="padding:0">'
+      + g[d].slice().reverse().map(r => itemHtml(r, true)).join('')+'</div></div>';
+  }).join('') + '<p class="hint">แสดง 5 วันล่าสุดของเดือนนี้ ดูทั้งเดือนที่แท็บ "รายงาน"</p>'
+  : '<div class="card">ยังไม่มีบันทึกเดือนนี้ — กด "ออกจาก" เมื่อเริ่มออกเดินทาง</div>';
+  const pend = S.entries.filter(e => !e.synced).length;
+  $('#pendTxt').textContent = 'รายการที่ยังไม่ส่งเข้าระบบ: '+pend;
+}
+
+/* ===== รายงาน ===== */
+let workTimer;
+const repSel = () => ({ plate: $('#rPlate').value, ym: $('#rMonth').value || curYm() });
+function renderRep(){
+  const ym = $('#rMonth').value || curYm();
+  const plates = [...new Set([S.settings.plate, ...live().filter(e => e.date.startsWith(ym)).map(e => e.plate)].filter(Boolean))].sort();
+  const cur = $('#rPlate').value || S.settings.plate;
+  $('#rPlate').innerHTML = plates.map(p => '<option'+(p===cur?' selected':'')+'>'+esc(p)+'</option>').join('');
+  const { plate } = repSel();
+  if (!plate) { $('#sumBox').innerHTML = '<div class="card">ยังไม่มีข้อมูล</div>'; $('#dayBox').innerHTML = ''; return; }
+  const c = compute(plate, ym), v = vInfo(plate, c.rows), m = S.meta['sum|'+plate+'|'+ym] || {};
+  $('#sumBox').innerHTML = '<div class="card"><b>'+esc(plate)+' · '+thMonth(ym)+'</b><div class="m hint">'+esc([v.branch, v.driver].filter(Boolean).join(' · '))+'</div>'
+    + '<div class="stats" style="margin-top:10px">'
+    + [['เลขไมล์ต้นเดือน',fmt(c.start)],['เลขไมล์ปลายเดือน',fmt(c.end)],['ระยะทางรวม (กม.)',fmt(c.total)],['จำนวน Job Order',c.jobs+' Job'],
+       ['น้ำมันที่เติม (ลิตร)',fmt(c.liters,2)],['ค่าน้ำมันรวม (บาท)',fmt(c.fuelAmt,2)],['จำนวนครั้งที่เติม',c.fuelCount+' ครั้ง'],['ค่าใช้จ่ายอื่น (บาท)',fmt(c.otherExp,2)]]
+      .map(([l,x]) => '<div><span>'+l+'</span><b>'+x+'</b></div>').join('') + '</div>'
+    + (c.flagCount ? '<div class="warn">มี '+c.flagCount+' จุดที่ควรตรวจสอบ (ดูป้ายสีส้มด้านล่าง) ก่อนส่งสำนักงานใหญ่</div>' : '') + '</div>';
+  if (document.activeElement !== $('#rWork')) $('#rWork').value = m.work != null ? m.work : autoWork(c);
+  if (document.activeElement !== $('#rRemark')) $('#rRemark').value = m.remark || '';
+  const g = groupDays(c), rev = S.settings.role === 'rev';
+  $('#dayBox').innerHTML = Object.keys(g).sort().map(d => {
+    const a = appr(plate, d), km = g[d].reduce((s, r) => s + (r.e.type === 'arrive' && r.dist > 0 ? r.dist : 0), 0);
+    return '<div class="day"><h3><span>'+thDate(d)+' · '+fmt(km)+' กม.</span><span>'+(a ? 'รับรองโดย '+esc(a.name) : 'ยังไม่รับรอง')
+      + (rev ? ' <button type="button" data-ap="'+esc(d)+'" style="min-height:34px;font-size:13px">'+(a?'ยกเลิก':'รับรองวันนี้')+'</button>' : '')+'</span></h3>'
+      + '<div class="card" style="padding:0">'+g[d].map(r => itemHtml(r, rev || plate === S.settings.plate)).join('')+'</div></div>';
+  }).join('') || '<div class="card">ไม่มีบันทึกในเดือนนี้</div>';
+}
+function setMeta(k, v){ S.meta[k] = v; if (!S.dirtyMeta.includes(k)) S.dirtyMeta.push(k); save(); }
+function saveSumMeta(){ const { plate, ym } = repSel(); if (!plate) return; setMeta('sum|'+plate+'|'+ym, { work: $('#rWork').value, remark: $('#rRemark').value }); clearTimeout(workTimer); workTimer = setTimeout(() => sync(), 1500); }
+
+/* ===== ซิงก์กับ GAS ===== */
+let syncing = false;
+const setSync = t => $('#sync').textContent = t;
+async function post(body){
+  const r = await fetch(S.settings.api, { method:'POST', body: JSON.stringify(body), headers:{'Content-Type':'text/plain;charset=utf-8'} });
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'error'); return j;
+}
+const NUMF = ['mileage','lat','lng','acc',...EXP];
+function norm(s){
+  const e = Object.assign({}, s);
+  NUMF.forEach(k => { if (e[k] !== '' && e[k] != null) e[k] = num(e[k]); });
+  e.deleted = e.deleted === true || e.deleted === 'true'; e.backdated = e.backdated === true || e.backdated === 'true';
+  e.rev = num(e.rev); e.synced = true; return e;
+}
+async function sync(pullYm){
+  const api = S.settings.api;
+  if (!api) { setSync('โหมดในเครื่อง'); return; }
+  if (syncing) return; syncing = true; setSync('กำลังซิงก์…');
+  try {
+    const un = S.entries.filter(e => !e.synced);
+    if (un.length) {
+      const sent = un.map(e => ({ id:e.id, rev:e.rev }));
+      await post({ action:'upsert', entries: un.map(e => { const x = Object.assign({}, e); delete x.synced; return x; }) });
+      sent.forEach(s => { const e = S.entries.find(x => x.id === s.id); if (e && e.rev === s.rev) e.synced = true; });
+    }
+    if (S.dirtyMeta.length) {
+      const keys = S.dirtyMeta.slice();
+      await post({ action:'setMeta', items: keys.map(k => ({ key:k, value: S.meta[k] ?? null })) });
+      S.dirtyMeta = S.dirtyMeta.filter(k => !keys.includes(k));
+    }
+    const months = [...new Set([curYm(), pullYm || $('#rMonth').value || curYm()])];
+    for (const ym of months) {
+      const j = await (await fetch(api+'?action=pull&month='+encodeURIComponent(ym))).json();
+      if (!j.ok) throw new Error(j.error);
+      j.entries.forEach(s => { const i = S.entries.findIndex(x => x.id === s.id); if (i < 0) S.entries.push(norm(s)); else if (S.entries[i].synced) S.entries[i] = norm(s); });
+      Object.entries(j.meta || {}).forEach(([k, v]) => { if (!S.dirtyMeta.includes(k)) { if (v == null) delete S.meta[k]; else S.meta[k] = v; } });
+    }
+    save(); setSync('ซิงก์แล้ว '+nowHM());
+  } catch (err) {
+    setSync('ออฟไลน์ · รอส่ง '+S.entries.filter(e => !e.synced).length);
+  } finally { syncing = false; renderLog(); renderRep(); }
+}
+
+/* ===== Excel ===== */
+function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+async function exportXlsx(){
+  const { plate, ym } = repSel(); if (!plate) return toast('ยังไม่มีข้อมูล');
+  try { if (!window.ExcelJS) { toast('กำลังเตรียมไฟล์ Excel…'); await loadScript(EXCELJS_URL); } }
+  catch (e) { return toast('โหลดตัวสร้าง Excel ไม่ได้ ตรวจอินเทอร์เน็ต'); }
+  saveSumMeta();
+  const c = compute(plate, ym), v = vInfo(plate, c.rows);
+  const wb = buildWorkbook(window.ExcelJS, c, v, ym, $('#rWork').value, $('#rRemark').value, d => appr(plate, d));
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = 'FM-HR-043 '+plate.replace(/[^\p{L}\p{N} ]/gu, '')+' '+ym+'.xlsx';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
+  const wb = new ExcelJS.Workbook(); wb.creator = 'BG Trip Log';
+  const font = { name:'Tahoma', size:10 }, thin = { style:'thin' }, B = { top:thin, left:thin, bottom:thin, right:thin };
+  const box = (cell, o = {}) => { cell.border = B; cell.font = Object.assign({}, font, o.font); cell.alignment = Object.assign({ vertical:'middle', wrapText:true }, o.al); if (o.fmt) cell.numFmt = o.fmt; if (o.fill) cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:o.fill } }; };
+
+  /* --- ชีต 1: รายงานการปฏิบัติงานประจำวัน --- */
+  const ws = wb.addWorksheet('FM-HR-043 รายวัน', { pageSetup:{ paperSize:9, orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, margins:{ left:.3, right:.3, top:.4, bottom:.4, header:.2, footer:.2 } } });
+  ws.columns = [10,7,26,8,24,13,10,10,10,10,9,9,8,8,9,9,14,16,22].map(w => ({ width:w }));
+  ws.mergeCells('A1:S1'); Object.assign(ws.getCell('A1'), { value:'รายงานการปฏิบัติงานประจำวัน' }); ws.getCell('A1').font = { name:'Tahoma', size:14, bold:true }; ws.getCell('A1').alignment = { horizontal:'center' };
+  ws.mergeCells('A2:D2'); ws.getCell('A2').value = 'เลขทะเบียน : '+v.plate;
+  ws.mergeCells('E2:H2'); ws.getCell('E2').value = 'ฝ่าย / สาขา : '+v.branch;
+  ws.mergeCells('I2:N2'); ws.getCell('I2').value = 'จำนวนเบิกเงิน : '+(c.expTotal ? fmt(c.expTotal,2) : '-')+' บาท';
+  ws.mergeCells('O2:S2'); ws.getCell('O2').value = 'ประจำเดือน : '+thMonth(ym);
+  ['A2','E2','I2','O2'].forEach(a => ws.getCell(a).font = { name:'Tahoma', size:11, bold:true });
+  const H = ['วันที่','เวลา','สถานที่','เวลารวม','รายละเอียดการทำงาน','เลขที่ JOB','เลขไมล์','ระยะทางรวม'];
+  H.forEach((h, i) => { const col = String.fromCharCode(65+i); ws.mergeCells(col+'4:'+col+'5'); ws.getCell(col+'4').value = h; });
+  ws.mergeCells('I4:P4'); ws.getCell('I4').value = 'รายละเอียดค่าใช้จ่าย';
+  ['เติมน้ำมัน Fleet Card','เติมน้ำมัน เงินสด','ค่าทางด่วน','ค่าปรับจราจร','ค่าน้ำ','ค่าไฟ','ค่าที่พัก','อื่นๆ'].forEach((h, i) => ws.getCell(5, 9+i).value = h);
+  [['Q','ผู้ปฏิบัติงาน'],['R','ผู้ตรวจสอบ (ระดับผู้จัดการขึ้นไป)'],['S','พิกัด GPS (หลักฐาน)']].forEach(([col, h]) => { ws.mergeCells(col+'4:'+col+'5'); ws.getCell(col+'4').value = h; });
+  for (let r = 4; r <= 5; r++) for (let k = 1; k <= 19; k++) box(ws.getCell(r, k), { font:{ bold:true }, al:{ horizontal:'center' }, fill:'FFE6F5C8' });
+  ws.getRow(5).height = 30;
+  let rn = 6;
+  const days = groupDays(c);
+  Object.keys(days).sort().forEach(d => {
+    const list = days[d];
+    list.forEach((r, i) => {
+      const e = r.e, row = ws.getRow(rn);
+      const showDist = r.dist != null && (e.type === 'arrive' || r.dist !== 0);
+      row.values = [ i === 0 ? thDate(d) : '', e.time, (e.type === 'depart' ? 'ออกจาก ' : 'ถึง ')+e.place, r.dur != null ? hm(r.dur) : '',
+        e.detail || '', e.jobNo || '', num(e.mileage), showDist ? r.dist : '',
+        num(e.fuelFleet) || '', num(e.fuelCash) || '', num(e.toll) || '', num(e.fine) || '', num(e.water) || '', num(e.elec) || '', num(e.lodge) || '',
+        num(e.other) ? num(e.other) : '', i === list.length-1 ? v.driver : '', i === list.length-1 && apprFn(d) ? apprFn(d).name : '',
+        hasGps(e) ? { text:(+e.lat).toFixed(5)+', '+(+e.lng).toFixed(5), hyperlink:'https://maps.google.com/?q='+(+e.lat)+','+(+e.lng) } : 'ไม่มีพิกัด' ];
+      for (let k = 1; k <= 19; k++) box(row.getCell(k), { fmt: k === 7 || k === 8 ? '#,##0' : k >= 9 && k <= 16 ? '#,##0.00' : undefined, al:{ horizontal: k <= 2 || k === 4 || k === 6 ? 'center' : k >= 7 && k <= 16 ? 'right' : 'left' } });
+      if (num(e.other) && e.otherNote) row.getCell(16).note = e.otherNote;
+      if (hasGps(e)) row.getCell(19).font = { name:'Tahoma', size:9, color:{ argb:'FF0563C1' }, underline:true };
+      if (r.flags.some(f => f !== 'ไม่มีพิกัด GPS')) row.getCell(3).note = 'ตรวจสอบ: '+r.flags.join(', ');
+      if (i === list.length-1) for (let k = 1; k <= 19; k++) row.getCell(k).border = Object.assign({}, B, { bottom:{ style:'medium' } });
+      rn++;
+    });
+  });
+  const tr = ws.getRow(rn);
+  tr.values = ['รวม','','','','','', '', c.total, c.fuelFleet || '', c.fuelCash || '', c.toll || '', c.fine || '', c.water || '', c.elec || '', c.lodge || '', c.other || '', '', '', ''];
+  ws.mergeCells('A'+rn+':G'+rn);
+  for (let k = 1; k <= 19; k++) box(tr.getCell(k), { font:{ bold:true }, fill:'FFF2F2F2', fmt: k === 8 ? '#,##0' : '#,##0.00', al:{ horizontal: k === 1 ? 'center' : 'right' } });
+  ws.getCell('S'+(rn+2)).value = FORM_REF; ws.getCell('S'+(rn+2)).alignment = { horizontal:'right' };
+  ws.getCell('A'+(rn+2)).value = 'ส่งออกจากระบบเมื่อ '+thDate(today())+' '+nowHM()+' น. · ระยะทาง = เลขไมล์ปัจจุบัน − เลขไมล์รายการก่อนหน้า';
+  ws.getCell('A'+(rn+2)).font = { name:'Tahoma', size:8, italic:true };
+  ws.views = [{ state:'frozen', ySplit:5 }];
+  ws.pageSetup.printTitlesRow = '4:5';
+
+  /* --- ชีต 2: แบบสรุปประจำเดือน --- */
+  const sm = wb.addWorksheet('สรุปประจำเดือน', { pageSetup:{ paperSize:9, orientation:'portrait', fitToPage:true, fitToWidth:1, fitToHeight:1, margins:{ left:.4, right:.4, top:.5, bottom:.5, header:.2, footer:.2 } } });
+  sm.columns = [26,18,16,20,20,18].map(w => ({ width:w }));
+  const put = (addr, val, o = {}) => { const cl = sm.getCell(addr); cl.value = val; cl.font = Object.assign({ name:'Tahoma', size:11 }, o.font); cl.alignment = Object.assign({ vertical:'middle', wrapText:true }, o.al); if (o.fmt) cl.numFmt = o.fmt; return cl; };
+  const grid = (r1, r2) => { for (let r = r1; r <= r2; r++) for (let k = 1; k <= 6; k++) sm.getCell(r, k).border = B; };
+  sm.mergeCells('A1:F1'); put('A1', 'แบบสรุปการใช้รถ การใช้น้ำมัน และผลการปฏิบัติงานประจำเดือน', { font:{ size:14, bold:true }, al:{ horizontal:'center' } });
+  sm.mergeCells('A2:F2'); put('A2', 'สรุปอัตโนมัติจากบันทึกการเดินทาง (FM-HR-043) และหลักฐานการเติมน้ำมันที่ช่างบันทึกในระบบ', { font:{ size:9 } });
+  put('A3', 'ข้อมูลประจำรถ', { font:{ bold:true } });
+  const red = { color:{ argb:'FFC00000' }, bold:true };
+  [[4,'ทะเบียนรถ',v.plate,'ฝ่าย/สาขา',v.branch,'ประจำเดือน',thMonth(ym)],[5,'ชื่อผู้ดูแลรถ',v.driver,'ผู้บังคับบัญชา',v.boss,'Fleet Card ธนาคาร',v.bank]]
+    .forEach(([r, a, b, cc, d, e, f]) => { put('A'+r, a); put('B'+r, b, { font:red, al:{ horizontal:'center' } }); put('C'+r, cc); put('D'+r, d, { font:red }); put('E'+r, e); put('F'+r, f, { font:red, al:{ horizontal:'center' } }); sm.getRow(r).height = 26; });
+  grid(4, 5);
+  sm.mergeCells('A6:F6'); put('A6', 'สรุปการใช้รถและน้ำมัน', { font:{ bold:true, underline:true } });
+  const pair = (r, l1, v1, f1, l2, v2, f2) => { put('A'+r, l1); sm.mergeCells('B'+r+':C'+r); put('B'+r, v1, { font:Object.assign({ size:13 }, red), al:{ horizontal:'center' }, fmt:f1 }); put('D'+r, l2); sm.mergeCells('E'+r+':F'+r); put('E'+r, v2, { font:Object.assign({ size:13 }, red), al:{ horizontal: f2 === '#,##0.00' ? 'right' : 'center' }, fmt:f2 }); sm.getRow(r).height = 28; };
+  pair(7, 'เลขไมล์ต้นเดือน (กม.)', c.start, '0', 'เลขไมล์ปลายเดือน (กม.)', c.end, '0');
+  pair(8, 'ระยะทางรวมการใช้ (กม.)', c.total, '#,##0', 'จำนวน Job Order', c.jobs+' Job');
+  pair(9, 'ปริมาณน้ำมันที่เติมรวม (ลิตร)', c.liters, '#,##0.00', 'ค่าใช้จ่ายน้ำมันรวม (บาท)', c.fuelAmt, '#,##0.00');
+  pair(10, 'จำนวนครั้งที่เติมน้ำมัน', c.fuelCount+' ครั้ง', undefined, 'ค่าใช้จ่ายอื่นรวม (บาท)', c.otherExp, '#,##0.00');
+  grid(7, 10);
+  sm.mergeCells('A12:F12'); put('A12', 'สรุปผลการปฏิบัติงานประจำเดือน', { font:{ bold:true, underline:true } });
+  sm.mergeCells('A13:F13'); put('A13', 'ลักษณะงาน/ภารกิจหลักที่ดำเนินการ', { font:{ bold:true } });
+  const lines = String(workTxt || '').split('\n').map(s => s.trim()).filter(Boolean);
+  while (lines.length < 8) lines.push('');
+  let r = 14;
+  lines.forEach(l => { sm.mergeCells('A'+r+':F'+r); put('A'+r, l, { font:{ color:{ argb:'FFC00000' }, bold:true } }); for (let k = 1; k <= 6; k++) sm.getCell(r, k).border = { bottom:{ style:'dashed' } }; sm.getRow(r).height = Math.max(22, Math.ceil(l.length / 95) * 18); r++; });
+  r++; put('A'+r, 'หมายเหตุ :', { font:{ bold:true } }); sm.mergeCells('B'+r+':F'+(r+2)); put('B'+r, remark || '', { al:{ vertical:'top' } }); r += 4;
+  put('A'+r, 'การรับรองข้อมูล', { font:{ bold:true } }); r += 1;
+  const sig = (rr, a, d, o) => { sm.mergeCells('A'+rr+':C'+rr); sm.mergeCells('D'+rr+':F'+rr); put('A'+rr, a, o); put('D'+rr, d, o); };
+  sig(r, 'ผู้จัดทำข้อมูล (Admin)', 'ผู้ตรวจสอบระดับผู้จัดการขึ้นไป', { font:{ bold:true } }); r += 3;
+  sig(r, 'ลงชื่อ ......................................', 'ลงชื่อ ......................................'); r += 2;
+  sig(r, 'วันที่ ........./........./.........', 'วันที่ ........./........./.........'); r += 2;
+  sm.mergeCells('D'+r+':F'+r); put('D'+r, 'สรุปจาก '+FORM_REF, { font:{ size:8 }, al:{ horizontal:'right' } });
+  return wb;
+}
+
+/* ===== พิมพ์ ===== */
+function printForms(){
+  const { plate, ym } = repSel(); if (!plate) return;
+  saveSumMeta();
+  const c = compute(plate, ym), v = vInfo(plate, c.rows), g = groupDays(c), m2 = x => x ? fmt(x,2) : '';
+  let rows = '';
+  Object.keys(g).sort().forEach(d => g[d].forEach((r, i) => { const e = r.e, a = appr(plate, d), last = i === g[d].length-1;
+    rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc(e.detail||'')+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
+      + ['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<td class="r">'+m2(num(e[k]))+'</td>').join('')
+      + '<td>'+(last?esc(v.driver):'')+'</td><td>'+(last&&a?esc(a.name):'')+'</td></tr>'; }));
+  const work = $('#rWork').value.split('\n').filter(s => s.trim());
+  while (work.length < 8) work.push('');
+  $('#printArea').innerHTML =
+    '<div class="pg"><h1>รายงานการปฏิบัติงานประจำวัน</h1><div class="hd"><span>เลขทะเบียน : <b>'+esc(v.plate)+'</b></span><span>ฝ่าย / สาขา : <b>'+esc(v.branch)+'</b></span><span>จำนวนเบิกเงิน : <b>'+(c.expTotal?fmt(c.expTotal,2):'-')+'</b> บาท</span><span>ประจำเดือน : <b>'+thMonth(ym)+'</b></span></div>'
+    + '<table><thead><tr><th rowspan="2">วันที่</th><th rowspan="2">เวลา</th><th rowspan="2">สถานที่</th><th rowspan="2">เวลารวม</th><th rowspan="2">รายละเอียดการทำงาน</th><th rowspan="2">เลขที่ JOB</th><th rowspan="2">เลขไมล์</th><th rowspan="2">ระยะทางรวม</th><th colspan="8">รายละเอียดค่าใช้จ่าย</th><th rowspan="2">ผู้ปฏิบัติงาน</th><th rowspan="2">ผู้ตรวจสอบ<br>(ระดับผู้จัดการขึ้นไป)</th></tr>'
+    + '<tr><th>เติมน้ำมัน Fleet Card</th><th>เติมน้ำมัน เงินสด</th><th>ค่าทางด่วน</th><th>ค่าปรับจราจร</th><th>ค่าน้ำ</th><th>ค่าไฟ</th><th>ค่าที่พัก</th><th>อื่นๆ</th></tr></thead><tbody>'+rows
+    + '<tr><th colspan="7">รวม</th><th class="r">'+fmt(c.total)+'</th>'+['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<th class="r">'+m2(c[k])+'</th>').join('')+'<th></th><th></th></tr></tbody></table><div class="ft">'+FORM_REF+'</div></div>'
+    + '<div class="pg sum"><h1>แบบสรุปการใช้รถ การใช้น้ำมัน และผลการปฏิบัติงานประจำเดือน</h1><p><b>ข้อมูลประจำรถ</b></p><table>'
+    + '<tr><td>ทะเบียนรถ</td><td><b>'+esc(v.plate)+'</b></td><td>ฝ่าย/สาขา</td><td><b>'+esc(v.branch)+'</b></td><td>ประจำเดือน</td><td><b>'+thMonth(ym)+'</b></td></tr>'
+    + '<tr><td>ชื่อผู้ดูแลรถ</td><td><b>'+esc(v.driver)+'</b></td><td>ผู้บังคับบัญชา</td><td><b>'+esc(v.boss)+'</b></td><td>Fleet Card ธนาคาร</td><td><b>'+esc(v.bank)+'</b></td></tr></table>'
+    + '<p><b><u>สรุปการใช้รถและน้ำมัน</u></b></p><table>'
+    + '<tr><td>เลขไมล์ต้นเดือน (กม.)</td><td class="c"><b>'+c.start+'</b></td><td>เลขไมล์ปลายเดือน (กม.)</td><td class="c"><b>'+c.end+'</b></td></tr>'
+    + '<tr><td>ระยะทางรวมการใช้ (กม.)</td><td class="c"><b>'+fmt(c.total)+'</b></td><td>จำนวน Job Order</td><td class="c"><b>'+c.jobs+' Job</b></td></tr>'
+    + '<tr><td>ปริมาณน้ำมันที่เติมรวม (ลิตร)</td><td class="c"><b>'+fmt(c.liters,2)+'</b></td><td>ค่าใช้จ่ายน้ำมันรวม (บาท)</td><td class="r"><b>'+fmt(c.fuelAmt,2)+'</b></td></tr>'
+    + '<tr><td>จำนวนครั้งที่เติมน้ำมัน</td><td class="c"><b>'+c.fuelCount+' ครั้ง</b></td><td>ค่าใช้จ่ายอื่นรวม (บาท)</td><td class="r"><b>'+fmt(c.otherExp,2)+'</b></td></tr></table>'
+    + '<p><b><u>สรุปผลการปฏิบัติงานประจำเดือน</u></b><br><b>ลักษณะงาน/ภารกิจหลักที่ดำเนินการ</b></p><div class="work">'+work.map(w => '<div>'+esc(w)+'</div>').join('')+'</div>'
+    + '<p><b>หมายเหตุ :</b> '+esc($('#rRemark').value)+'</p><p><b>การรับรองข้อมูล</b></p><div class="sign"><div><b>ผู้จัดทำข้อมูล (Admin)</b><br><br><br>ลงชื่อ ..................................<br><br>วันที่ ......./......./.......</div><div><b>ผู้ตรวจสอบระดับผู้จัดการขึ้นไป</b><br><br><br>ลงชื่อ ..................................<br><br>วันที่ ......./......./.......</div></div></div>';
+  setTimeout(() => window.print(), 50);
+}
+
+/* ===== ตั้งค่า / แท็บ ===== */
+const SF = [['sPlate','plate'],['sBranch','branch'],['sDriver','driver'],['sBoss','boss'],['sBank','bank'],['sRole','role'],['sReviewer','reviewer'],['sApi','api']];
+function fillSettings(){ SF.forEach(([i,k]) => F(i).value = S.settings[k] || (k === 'role' ? 'tech' : '')); }
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(s => s.hidden = s.id !== 'tab-'+t);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (t === 'rep') renderRep(); if (t === 'set') fillSettings();
+  scrollTo({ top:0 });
+}
+
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { setType(b.dataset.t); hints(); }));
+F('gpsBtn').addEventListener('click', getGps);
+F('fMile').addEventListener('input', hints);
+F('saveBtn').addEventListener('click', saveEntry);
+F('cancelEdit').addEventListener('click', resetForm);
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button'); if (!t) return;
+  if (t.dataset.ed) editEntry(t.dataset.ed);
+  if (t.dataset.del) delEntry(t.dataset.del);
+  if (t.dataset.ap) {
+    const { plate } = repSel(), k = 'appr|'+plate+'|'+t.dataset.ap;
+    if (S.meta[k]) setMeta(k, null);
+    else { if (!S.settings.reviewer) { toast('ใส่ชื่อผู้ตรวจสอบในตั้งค่าก่อน'); return; } setMeta(k, { name:S.settings.reviewer, at:new Date().toISOString() }); }
+    renderRep(); sync();
+  }
+});
+F('sSave').addEventListener('click', () => {
+  SF.forEach(([i,k]) => S.settings[k] = F(i).value.trim());
+  if (!S.settings.plate) return toast('กรอกทะเบียนรถ');
+  save(); toast('บันทึกการตั้งค่าแล้ว'); resetForm(); renderLog(); sync(); showTab('log');
+});
+F('rPlate').addEventListener('change', renderRep);
+F('rMonth').addEventListener('change', () => { renderRep(); sync($('#rMonth').value); });
+F('rRefresh').addEventListener('click', () => { if (!S.settings.api) toast('ยังไม่ได้เชื่อมระบบกลาง (ตั้งค่า > URL)'); sync($('#rMonth').value); });
+F('rAuto').addEventListener('click', () => { const { plate, ym } = repSel(); if (!plate) return; $('#rWork').value = autoWork(compute(plate, ym)); saveSumMeta(); });
+F('rWork').addEventListener('input', saveSumMeta);
+F('rRemark').addEventListener('input', saveSumMeta);
+F('xlsBtn').addEventListener('click', exportXlsx);
+F('prtBtn').addEventListener('click', printForms);
+window.addEventListener('online', () => sync());
+setInterval(() => { if (S.entries.some(e => !e.synced) || S.dirtyMeta.length) sync(); }, 60000);
+
+F('rMonth').value = curYm();
+window.BGTrip = { compute, autoWork, buildWorkbook, groupDays };
+resetForm(); renderLog(); sync();
+if (!S.settings.plate) showTab('set');
+}
+</script>
+</body>
+</html>
