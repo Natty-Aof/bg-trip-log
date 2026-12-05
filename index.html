@@ -85,6 +85,8 @@ nav button[hidden]{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chip{display:inline-flex;align-items:center;gap:4px;background:var(--g2);border-radius:99px;padding:2px 4px 2px 12px;font-size:14px}
 .chip button{min-height:30px;width:30px;padding:0;border:0;background:none;font-size:18px;line-height:1}
+.vr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--bg)}
+.vr .row2 label,.vr .row3 label{margin-top:6px}
 .me{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:15px}
 @media(max-width:420px){.row3{grid-template-columns:1fr 1fr}.acts{grid-template-columns:1fr}}
 @media print{
@@ -231,6 +233,11 @@ nav button[hidden]{display:none}
   <div class="card">
     <b>ข้อมูลประจำรถ</b>
     <div id="vehList"></div>
+    <div id="vehEdit" hidden>
+      <p class="hint">เพิ่ม/แก้ไขรถทุกคันได้ที่นี่ (เฉพาะผู้ดูแลระบบ) แล้วกด "บันทึกรถ" — ทุกเครื่องจะเห็นรถชุดเดียวกัน</p>
+      <div id="vehRows"></div>
+      <div class="row2"><button id="vehAdd" type="button" style="margin-top:10px">＋ เพิ่มรถ</button><button id="vehSave" class="primary" type="button" style="margin-top:10px;font-size:16px">บันทึกรถ</button></div>
+    </div>
     <div id="vehLocal">
     <p class="hint">ยังไม่ได้เชื่อมระบบกลาง — ใส่ข้อมูลรถไว้ในเครื่องนี้ชั่วคราว</p>
     <label>ทะเบียนรถ *<input id="sPlate" placeholder="เช่น 3 ฒฒ 7261"></label>
@@ -906,9 +913,41 @@ function fillPlates(){
     + '<optgroup label="รถสำรอง / รถชั่วคราว">' + sp.map(o).join('') + '<option value="__spare">＋ ใช้รถสำรอง (กรณีอุบัติเหตุ/รถเข้าซ่อม)</option></optgroup>';
   F('spareList').innerHTML = sp.map(v => '<option value="'+esc(v.plate)+'">').join('');
 }
+let vehDraft = null;
+const BRANCHES = ['ภูเก็ต','สมุย','กระบี่','หาดใหญ่'];
+function drawVehRows(){
+  F('vehRows').innerHTML = vehDraft.map((v, i) => '<div class="vr" data-i="'+i+'">'
+    + '<div class="row2"><label>ทะเบียน *<input data-k="plate" value="'+esc(v.plate)+'"></label>'
+    + '<label>สาขา<select data-k="branch">'+[...new Set([...BRANCHES, v.branch].filter(Boolean))].map(b => '<option'+(b===v.branch?' selected':'')+'>'+esc(b)+'</option>').join('')+'</select></label></div>'
+    + '<div class="row2"><label>ผู้ดูแลรถ<input data-k="keeper" list="empList" value="'+esc(v.keeper)+'"></label>'
+    + '<label>ผู้บังคับบัญชา<input data-k="boss" list="bossList" value="'+esc(v.boss)+'"></label></div>'
+    + '<div class="row2"><label>Fleet Card ธนาคาร<input data-k="bank" value="'+esc(v.bank)+'"></label>'
+    + '<label>&nbsp;<button type="button" data-vdel="'+i+'" style="width:100%">ลบคันนี้</button></label></div></div>').join('')
+    || '<p class="hint">ยังไม่มีรถ กด "＋ เพิ่มรถ"</p>';
+}
+function readVehRows(){
+  document.querySelectorAll('#vehRows .vr').forEach(r => { const v = vehDraft[+r.dataset.i]; r.querySelectorAll('[data-k]').forEach(i => v[i.dataset.k] = i.value.trim()); });
+}
+async function saveVehicles(){
+  readVehRows();
+  const list = vehDraft.filter(v => v.plate);
+  const dup = list.map(v => v.plate).find((p, i, a) => a.indexOf(p) !== i);
+  if (dup) return toast('ทะเบียนซ้ำ: '+dup);
+  if (!S.settings.api || !S.auth || !S.auth.token) return toast('ต้องเชื่อมระบบกลางและเข้าสู่ระบบก่อน');
+  F('vehSave').disabled = true;
+  try { await post({ action:'saveVehicles', vehicles:list }); S.vehicles = list; save(); toast('บันทึกรถ '+list.length+' คันแล้ว'); fillPlates(); resetForm(); renderLog(); fillSettings(); }
+  catch (e) { toast(e.message === 'FORBIDDEN' ? 'เฉพาะผู้ดูแลระบบ (admin) เท่านั้น' : 'บันทึกไม่สำเร็จ: '+e.message); }
+  finally { F('vehSave').disabled = false; }
+}
 function fillSettings(){ fillEmpLists();
-  const sv = S.vehicles && S.vehicles.length;
-  F('vehLocal').hidden = !!sv;
+  const sv = S.vehicles && S.vehicles.length, admin = me() && me().role === 'admin' && S.settings.api;
+  F('vehLocal').hidden = !!sv || !!S.settings.api;
+  F('vehEdit').hidden = !admin;
+  if (admin) {
+    vehDraft = (sv ? S.vehicles : (S.settings.plate ? [{ plate:S.settings.plate, branch:S.settings.branch, keeper:S.settings.driver, boss:S.settings.boss, bank:S.settings.bank }] : [])).map(v => Object.assign({ plate:'', branch:'ภูเก็ต', keeper:'', boss:'', bank:'' }, v));
+    drawVehRows();
+  }
+  if (admin) { F('vehList').innerHTML = ''; } else
   F('vehList').innerHTML = sv ? '<p class="hint">รถทั้งหมดในระบบ (แก้ไข/เพิ่มรถที่แท็บ Vehicles ใน Google Sheet)</p>' + S.vehicles.map(v => '<div class="m" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>'+esc(v.plate)+'</b> · '+esc(v.branch||'')+(v.keeper?' · ผู้ดูแล '+esc(v.keeper):'')+(v.bank?' · Fleet '+esc(v.bank):'')+'</div>').join('') : ''; SF.forEach(([i,k]) => F(i).value = S.settings[k] || ''); F('meTxt').textContent = me() ? me().name+' · '+me().code+' · '+(isRev()?'ผู้ตรวจสอบ':'ผู้ขับ') : 'ยังไม่ได้เข้าสู่ระบบ'; }
 function showTab(t){
   document.querySelectorAll('.tab').forEach(s => s.hidden = s.id !== 'tab-'+t);
@@ -957,6 +996,9 @@ document.addEventListener('click', ev => {
     renderRep(); sync();
   }
 });
+F('vehAdd').addEventListener('click', () => { readVehRows(); vehDraft.push({ plate:'', branch:(me() && me().branch) || 'ภูเก็ต', keeper:'', boss:'', bank:'' }); drawVehRows(); const ins = document.querySelectorAll('#vehRows [data-k=plate]'); ins[ins.length-1].focus(); });
+F('vehSave').addEventListener('click', saveVehicles);
+F('vehRows').addEventListener('click', ev => { const b = ev.target.closest('[data-vdel]'); if (!b) return; readVehRows(); vehDraft.splice(+b.dataset.vdel, 1); drawVehRows(); });
 F('sSave').addEventListener('click', () => {
   SF.forEach(([i,k]) => S.settings[k] = F(i).value.trim());
   if (!S.settings.plate && !(S.vehicles && S.vehicles.length) && !S.settings.api) return toast('กรอกทะเบียนรถ');
