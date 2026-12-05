@@ -928,7 +928,7 @@ function fillPlates(){
   F('spareList').innerHTML = sp.map(v => '<option value="'+esc(v.plate)+'">').join('');
 }
 let vehDraft = null;
-const BRANCHES = ['ภูเก็ต','สมุย','กระบี่','หาดใหญ่'];
+const BRANCHES = ['ภูเก็ต','สมุย','กระบี่'];
 function drawVehRows(){
   F('vehRows').innerHTML = vehDraft.map((v, i) => '<div class="vr" data-i="'+i+'">'
     + '<div class="row2"><label>ทะเบียน *<input data-k="plate" value="'+esc(v.plate)+'"></label>'
