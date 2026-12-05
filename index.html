@@ -67,6 +67,15 @@ nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#10201b;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
 #toast.show{opacity:1}
 #printArea{display:none}
+#login{position:fixed;inset:0;z-index:20;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+#login[hidden]{display:none}
+#login .box{background:var(--card);color:var(--ink);border-radius:16px;padding:22px;width:100%;max-width:400px}
+#login h1{font-size:22px;margin:0 0 2px}#login .hint{margin-top:2px}
+.pin{letter-spacing:.4em;font-size:22px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--g2);border-radius:99px;padding:2px 4px 2px 12px;font-size:14px}
+.chip button{min-height:30px;width:30px;padding:0;border:0;background:none;font-size:18px;line-height:1}
+.me{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:15px}
 @media(max-width:420px){.row3{grid-template-columns:1fr 1fr}.acts{grid-template-columns:1fr}}
 @media print{
   body{padding:0;background:#fff;color:#000}
@@ -88,6 +97,24 @@ nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
 </style>
 </head>
 <body>
+<div id="login" hidden>
+  <div class="box">
+    <h1>เข้าสู่ระบบ</h1>
+    <p class="hint">บันทึกการใช้รถ FM-HR-043 · Beyond Green</p>
+    <label>ชื่อพนักงาน<select id="lUser"></select></label>
+    <div id="lPinBox">
+      <label>รหัส PIN<input id="lPin" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></label>
+    </div>
+    <div id="lNewBox" hidden>
+      <p class="hint">ครั้งแรกของคุณ — ตั้งรหัส PIN ตัวเลข 4–6 หลัก (จำไว้ใช้ทุกครั้ง)</p>
+      <label>ตั้งรหัส PIN<input id="lNew1" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+      <label>ยืนยันรหัส PIN<input id="lNew2" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+    </div>
+    <p class="hint bad" id="lErr"></p>
+    <button id="lGo" class="primary" type="button">เข้าสู่ระบบ</button>
+    <p class="hint">ลืมรหัส ให้แจ้งผู้จัดการเพื่อรีเซ็ต</p>
+  </div>
+</div>
 <header class="top">
   <div><b>บันทึกการใช้รถ</b><small id="hdrSub">ตั้งค่ารถก่อนเริ่มใช้งาน</small></div>
   <span id="sync" class="sync">โหมดในเครื่อง</span>
@@ -97,13 +124,16 @@ nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
 <!-- ============ แท็บบันทึก ============ -->
 <section id="tab-log" class="tab">
   <div class="card">
+    <label style="margin:0 0 10px">รถคันที่ใช้<select id="fPlate"></select></label>
     <div class="seg"><button data-t="depart" type="button">ออกจาก</button><button data-t="arrive" type="button">ถึง</button></div>
     <p class="hint" id="nextHint"></p>
     <div class="gps" id="gps"><span id="gpsTxt">ยังไม่ได้จับพิกัด</span><button id="gpsBtn" type="button">จับพิกัดใหม่</button></div>
     <div id="gpsMap"></div>
     <label>สถานที่<input id="fPlace" list="placeList" autocomplete="off" placeholder="เช่น ออฟฟิศ, สนามกอล์ฟ..., ท่าเรือ"></label>
     <datalist id="placeList"></datalist>
-    <label>ผู้ขับ (คนที่เอารถออกครั้งนี้) *<input id="fDrv" list="empList" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสพนักงาน"></label>
+    <p class="hint">ผู้ขับ: <b id="fDrvName"></b></p>
+    <label>ไปกับใคร (ถ้ามี)<input id="fWith" list="empList" autocomplete="off" placeholder="พิมพ์ชื่อแล้วเลือก เพิ่มได้หลายคน"></label>
+    <div class="chips" id="withChips"></div>
     <div class="row2">
       <label>วันที่<input type="date" id="fDate"></label>
       <label>เวลา<input type="time" id="fTime"></label>
@@ -166,17 +196,20 @@ nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
 <section id="tab-set" class="tab" hidden>
   <div class="card">
     <b>ข้อมูลประจำรถ</b>
+    <div id="vehList"></div>
+    <div id="vehLocal">
+    <p class="hint">ยังไม่ได้เชื่อมระบบกลาง — ใส่ข้อมูลรถไว้ในเครื่องนี้ชั่วคราว</p>
     <label>ทะเบียนรถ *<input id="sPlate" placeholder="เช่น 3 ฒฒ 7261"></label>
     <label>ฝ่าย/สาขา<input id="sBranch" placeholder="เช่น ภูเก็ต"></label>
-    <label>ชื่อผู้ดูแลรถ / ผู้ขับ<input id="sDriver" list="empList" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสพนักงาน"></label>
+    <label>ชื่อผู้ดูแลรถ (ผู้รับผิดชอบรถ)<input id="sDriver" list="empList" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสพนักงาน"></label>
     <label>ผู้บังคับบัญชา<input id="sBoss" list="bossList" autocomplete="off"></label>
     <datalist id="empList"></datalist><datalist id="bossList"></datalist>
     <label>Fleet Card ธนาคาร<input id="sBank" placeholder="เช่น กสิกร"></label>
+    </div>
   </div>
   <div class="card">
-    <b>ผู้ใช้เครื่องนี้</b>
-    <label>บทบาท<select id="sRole"><option value="tech">ช่าง / ผู้ขับ</option><option value="rev">ผู้ตรวจสอบ (ผู้จัดการขึ้นไป)</option></select></label>
-    <label>ชื่อผู้ตรวจสอบ (ใช้ตอนกดรับรอง)<input id="sReviewer" list="bossList" autocomplete="off"></label>
+    <b>ผู้ใช้</b>
+    <div class="me"><span id="meTxt"></span><button id="logout" type="button">ออกจากระบบ</button></div>
   </div>
   <div class="card">
     <b>การเชื่อมต่อระบบกลาง</b>
@@ -241,7 +274,19 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 /* ===== storage ===== */
 const KEY = 'bgtrip.v1';
-const def = () => ({ settings:{plate:'',branch:'',driver:'',boss:'',bank:'',role:'tech',reviewer:'',api:CONFIG.API_URL}, entries:[], meta:{}, dirtyMeta:[] });
+const def = () => ({ settings:{plate:'',branch:'',driver:'',boss:'',bank:'',api:CONFIG.API_URL}, entries:[], meta:{}, dirtyMeta:[], auth:null, users:null });
+const me = () => S.auth && S.auth.user;
+const vehicles = () => S.vehicles && S.vehicles.length ? S.vehicles
+  : (S.settings.plate ? [{ plate:S.settings.plate, branch:S.settings.branch, keeper:S.settings.driver, boss:S.settings.boss, bank:S.settings.bank }] : []);
+const vehOf = p => vehicles().find(v => v.plate === p);
+function curPlate(){
+  const vs = vehicles(); if (!vs.length) return '';
+  if (S.cur && vs.some(v => v.plate === S.cur)) return S.cur;
+  const mine = me() && vs.find(v => v.branch === me().branch);
+  return (mine || vs[0]).plate;
+}
+const isRev = () => !!me() && ['rev','admin'].includes(me().role);
+const canEdit = e => isRev() || (me() && (e.by ? e.by === me().code : (e.drv || e.driver) === me().name));
 let S = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { const x = Object.assign(def(), d); if (!x.settings.api) x.settings.api = CONFIG.API_URL; return x; } } catch(e) {} return def(); })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { toast('บันทึกในเครื่องไม่สำเร็จ'); } };
 const live = () => S.entries.filter(e => !e.deleted);
@@ -297,8 +342,8 @@ function autoWork(c){
 }
 function vInfo(plate, rows){
   const last = [...rows].reverse().find(r => r.e.driver)?.e || {};
-  const own = S.settings.plate === plate ? S.settings : {};
-  return { plate, branch: last.branch || own.branch || '', driver: last.driver || own.driver || '', boss: last.boss || own.boss || '', bank: last.bank || own.bank || '' };
+  const v = vehOf(plate) || {};
+  return { plate, branch: v.branch || last.branch || '', driver: v.keeper || last.driver || '', boss: v.boss || last.boss || '', bank: v.bank || last.bank || '' };
 }
 const appr = (plate, date) => S.meta['appr|'+plate+'|'+date];
 
@@ -310,18 +355,22 @@ const lastOf = plate => sorted(live().filter(e => e.plate === plate)).pop();
 function setType(t){ curType = t; document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
 function resetForm(){
   editingId = null; F('cancelEdit').hidden = true; F('saveBtn').textContent = 'บันทึกเช็คอิน';
-  const last = lastOf(S.settings.plate);
+  fillPlates();
+  const last = lastOf(curPlate());
   setType(last && last.type === 'depart' ? 'arrive' : 'depart');
   ['fPlace','fJob','fDetail','fFuelAmt','fLiters','fToll','fFine','fWater','fElec','fLodge','fOther','fOtherNote'].forEach(i => F(i).value = '');
   F('fDate').value = today(); F('fTime').value = nowHM();
   F('fMile').value = '';
-  F('fDrv').value = (last && (last.drv || last.driver)) || S.settings.driver || '';
+  F('fDrvName').textContent = me() ? me().name : '-';
+  const mine = sorted(live().filter(e => me() && e.by === me().code && e.date === today())).pop();
+  withList = mine && mine.with ? String(mine.with).split(',').map(x => x.trim()).filter(Boolean) : [];
+  F('fWith').value = ''; drawChips();
   if (last && curType === 'depart') { F('fMile').value = last.mileage; if (last.type === 'arrive') F('fPlace').value = last.place; }
   F('expBox').open = false;
   hints(); getGps();
 }
 function hints(){
-  const last = lastOf(S.settings.plate);
+  const last = lastOf(curPlate());
   F('nextHint').textContent = !last ? 'เริ่มบันทึกแรกของรถคันนี้' :
     curType === 'arrive' ? 'กำลังเดินทางจาก "'+last.place+'" ตั้งแต่ '+last.time+' น. ('+thDate(last.date)+')' :
     'บันทึกล่าสุด: '+(last.type==='arrive'?'ถึง':'ออกจาก')+' '+last.place+' เวลา '+last.time+' น.';
@@ -358,25 +407,25 @@ function nearPlace(p){
   return best;
 }
 function saveEntry(){
-  const st = S.settings;
-  if (!st.plate) { toast('กรุณาตั้งค่าทะเบียนรถก่อน'); showTab('set'); return; }
+  const plate = curPlate(), veh = vehOf(plate) || {};
+  if (!plate) { toast('ยังไม่มีรถในระบบ'); showTab('set'); return; }
   const place = F('fPlace').value.trim(), mile = F('fMile').value.trim();
   if (!place) { toast('กรอกสถานที่'); F('fPlace').focus(); return; }
-  const drv = F('fDrv').value.trim();
-  if (!drv) { toast('กรอกชื่อผู้ขับ'); F('fDrv').focus(); return; }
+  if (!me()) { showLogin(); return; }
+  addWith();
   if (!mile || !isFinite(num(mile))) { toast('กรอกเลขไมล์'); F('fMile').focus(); return; }
   const old = editingId ? S.entries.find(e => e.id === editingId) : null;
-  const last = lastOf(st.plate);
+  const last = lastOf(plate);
   if (!old && last && num(mile) < num(last.mileage)) { toast('เลขไมล์น้อยกว่าครั้งก่อน กรุณาตรวจสอบ'); return; }
   const ft = F('fFuelType').value, fa = num(F('fFuelAmt').value);
   const now = new Date().toISOString();
   const e = Object.assign(old || { id:uid(), createdAt:now, recordedAt:now }, {
-    plate: old ? old.plate : st.plate, date: F('fDate').value || today(), time: F('fTime').value || nowHM(), type: curType,
-    place, drv, mileage: num(mile), jobNo: F('fJob').value.trim(), detail: F('fDetail').value.trim(),
+    plate: old ? old.plate : plate, date: F('fDate').value || today(), time: F('fTime').value || nowHM(), type: curType,
+    place, drv: old ? old.drv : me().name, by: old ? old.by : me().code, with: withList.join(', '), mileage: num(mile), jobNo: F('fJob').value.trim(), detail: F('fDetail').value.trim(),
     fuelFleet: ft === 'fleet' ? fa : 0, fuelCash: ft === 'cash' ? fa : 0, liters: num(F('fLiters').value),
     toll: num(F('fToll').value), fine: num(F('fFine').value), water: num(F('fWater').value), elec: num(F('fElec').value),
     lodge: num(F('fLodge').value), other: num(F('fOther').value), otherNote: F('fOtherNote').value.trim(),
-    driver: old ? old.driver : st.driver, branch: old ? old.branch : st.branch, boss: old ? old.boss : st.boss, bank: old ? old.bank : st.bank,
+    driver: old ? old.driver : veh.keeper || '', branch: old ? old.branch : veh.branch || '', boss: old ? old.boss : veh.boss || '', bank: old ? old.bank : veh.bank || '',
     synced: false, rev: ((old && old.rev) || 0) + 1, deleted: false
   });
   if (gpsPos) Object.assign(e, gpsPos);
@@ -388,8 +437,9 @@ function saveEntry(){
 }
 function editEntry(id){
   const e = S.entries.find(x => x.id === id); if (!e) return;
+  if (!canEdit(e)) return toast('แก้ไขได้เฉพาะรายการของตัวเอง');
   showTab('log'); editingId = id; setType(e.type);
-  F('fPlace').value = e.place; F('fDrv').value = e.drv || e.driver || ''; F('fDate').value = e.date; F('fTime').value = e.time; F('fMile').value = e.mileage;
+  F('fPlace').value = e.place; F('fDrvName').textContent = e.drv || e.driver || '-'; withList = e.with ? String(e.with).split(',').map(x => x.trim()).filter(Boolean) : []; drawChips(); F('fDate').value = e.date; F('fTime').value = e.time; F('fMile').value = e.mileage;
   F('fJob').value = e.jobNo || ''; F('fDetail').value = e.detail || '';
   F('fFuelType').value = num(e.fuelCash) > 0 ? 'cash' : 'fleet'; F('fFuelAmt').value = (num(e.fuelFleet) + num(e.fuelCash)) || '';
   [['fLiters','liters'],['fToll','toll'],['fFine','fine'],['fWater','water'],['fElec','elec'],['fLodge','lodge'],['fOther','other']].forEach(([i,k]) => F(i).value = num(e[k]) || '');
@@ -402,6 +452,7 @@ function editEntry(id){
 }
 function delEntry(id){
   const e = S.entries.find(x => x.id === id); if (!e) return;
+  if (!canEdit(e)) return toast('ลบได้เฉพาะรายการของตัวเอง');
   if (!confirm('ลบรายการ '+(e.type==='depart'?'ออกจาก':'ถึง')+' '+e.place+' เวลา '+e.time+' ?')) return;
   e.deleted = true; e.synced = false; e.rev = (e.rev || 0) + 1; save(); renderLog(); renderRep(); sync();
 }
@@ -416,22 +467,26 @@ function itemHtml(r, tools){
   [['toll','ทางด่วน'],['fine','ค่าปรับ'],['water','ค่าน้ำ'],['elec','ค่าไฟ'],['lodge','ที่พัก'],['other',e.otherNote||'อื่นๆ']].forEach(([k,l]) => { if (num(e[k])) exp.push(l+' '+fmt(e[k],2)); });
   return '<div class="it"><div class="t">'+esc(e.time)+'</div><div>'
     + '<span class="tag'+(e.type==='arrive'?' a':'')+'">'+(e.type==='depart'?'ออกจาก':'ถึง')+'</span><b>'+esc(e.place)+'</b>'
-    + '<div class="m">'+((e.drv||e.driver)?'ผู้ขับ '+esc(e.drv||e.driver)+' · ':'')+'ไมล์ '+fmt(e.mileage)+(e.jobNo?' · JOB '+esc(e.jobNo):'')+(e.detail?' · '+esc(e.detail):'')
+    + '<div class="m">'+((e.drv||e.driver)?'ผู้ขับ '+esc(e.drv||e.driver)+(e.with?' (ไปกับ '+esc(e.with)+')':'')+' · ':'')+'ไมล์ '+fmt(e.mileage)+(e.jobNo?' · JOB '+esc(e.jobNo):'')+(e.detail?' · '+esc(e.detail):'')
     + (r.dur!=null?' · ใช้เวลา '+hm(r.dur):'')+(hasGps(e)?' · <a href="https://maps.google.com/?q='+(+e.lat)+','+(+e.lng)+'" target="_blank" rel="noopener">แผนที่</a>':'')+(e.synced?'':' · รอส่ง')+'</div>'
     + (exp.length?'<div class="m">'+esc(exp.join(' · '))+'</div>':'')
     + r.flags.map(f => '<span class="flag">'+esc(f)+'</span>').join('')
     + '</div><div class="b">'+(e.type==='arrive'&&r.dist!=null?'<span class="km">+'+fmt(r.dist)+' กม.</span>':'')
-    + (tools?'<button data-ed="'+esc(e.id)+'" type="button">แก้ไข</button><button data-del="'+esc(e.id)+'" type="button">ลบ</button>':'')+'</div></div>';
+    + (tools&&canEdit(e)?'<button data-ed="'+esc(e.id)+'" type="button">แก้ไข</button><button data-del="'+esc(e.id)+'" type="button">ลบ</button>':'')+'</div></div>';
 }
-const dayDrv = list => [...new Set(list.map(r => r.e.drv || r.e.driver).filter(Boolean))];
+const dayDrv = list => {
+  const d = [...new Set(list.map(r => r.e.drv || r.e.driver).filter(Boolean))];
+  const w = [...new Set(list.flatMap(r => String(r.e.with || '').split(',').map(x => x.trim())).filter(x => x && !d.includes(x)))];
+  return w.length ? [d.join(', ') + ' (ไปกับ ' + w.join(', ') + ')'] : d;
+};
 function groupDays(c){ const g = {}; c.rows.forEach(r => (g[r.e.date] = g[r.e.date] || []).push(r)); return g; }
 function renderLog(){
-  const st = S.settings;
-  $('#hdrSub').textContent = st.plate ? st.plate+(st.branch?' · '+st.branch:'')+(st.driver?' · '+st.driver:'') : 'ตั้งค่ารถก่อนเริ่มใช้งาน';
+  const pl = curPlate(), vv = vehOf(pl) || {}, st = { plate: pl };
+  $('#hdrSub').textContent = (pl ? pl+(vv.branch?' · '+vv.branch:'') : 'ยังไม่มีรถในระบบ') + (me() ? ' · '+me().name : '');
   const places = [...new Set(live().map(e => e.place).filter(Boolean))], dets = [...new Set(live().map(e => e.detail).filter(Boolean))];
   $('#placeList').innerHTML = places.map(p => '<option value="'+esc(p)+'">').join('');
   $('#detailList').innerHTML = dets.map(p => '<option value="'+esc(p)+'">').join('');
-  if (!st.plate) { $('#logList').innerHTML = '<div class="card">ไปที่ "ตั้งค่า" ใส่ทะเบียนรถและชื่อผู้ขับก่อน</div>'; return; }
+  if (!st.plate) { $('#logList').innerHTML = '<div class="card">ยังไม่มีรถในระบบ — ผู้ดูแลเพิ่มรถในแท็บ Vehicles ของ Google Sheet</div>'; return; }
   const c = compute(st.plate, curYm()), g = groupDays(c), days = Object.keys(g).sort().reverse().slice(0, 5);
   $('#logList').innerHTML = days.length ? days.map(d => {
     const km = g[d].reduce((a, r) => a + (r.e.type === 'arrive' && r.dist > 0 ? r.dist : 0), 0);
@@ -448,9 +503,9 @@ let workTimer;
 const repSel = () => ({ plate: $('#rPlate').value, ym: $('#rMonth').value || curYm() });
 function renderRep(){
   const ym = $('#rMonth').value || curYm();
-  const plates = [...new Set([S.settings.plate, ...live().filter(e => e.date.startsWith(ym)).map(e => e.plate)].filter(Boolean))].sort();
-  const cur = $('#rPlate').value || S.settings.plate;
-  $('#rPlate').innerHTML = plates.map(p => '<option'+(p===cur?' selected':'')+'>'+esc(p)+'</option>').join('');
+  const plates = [...new Set([...vehicles().map(v => v.plate), ...live().filter(e => e.date.startsWith(ym)).map(e => e.plate)].filter(Boolean))];
+  const cur = $('#rPlate').value || curPlate();
+  $('#rPlate').innerHTML = plates.map(p => { const v = vehOf(p); return '<option value="'+esc(p)+'"'+(p===cur?' selected':'')+'>'+esc(p+(v&&v.branch?' · '+v.branch:''))+'</option>'; }).join('');
   const { plate } = repSel();
   if (!plate) { $('#sumBox').innerHTML = '<div class="card">ยังไม่มีข้อมูล</div>'; $('#dayBox').innerHTML = ''; return; }
   const c = compute(plate, ym), v = vInfo(plate, c.rows), m = S.meta['sum|'+plate+'|'+ym] || {};
@@ -462,12 +517,12 @@ function renderRep(){
     + (c.flagCount ? '<div class="warn">มี '+c.flagCount+' จุดที่ควรตรวจสอบ (ดูป้ายสีส้มด้านล่าง) ก่อนส่งสำนักงานใหญ่</div>' : '') + '</div>';
   if (document.activeElement !== $('#rWork')) $('#rWork').value = m.work != null ? m.work : autoWork(c);
   if (document.activeElement !== $('#rRemark')) $('#rRemark').value = m.remark || '';
-  const g = groupDays(c), rev = S.settings.role === 'rev';
+  const g = groupDays(c), rev = isRev();
   $('#dayBox').innerHTML = Object.keys(g).sort().map(d => {
     const a = appr(plate, d), km = g[d].reduce((s, r) => s + (r.e.type === 'arrive' && r.dist > 0 ? r.dist : 0), 0);
     return '<div class="day"><h3><span>'+thDate(d)+' · '+fmt(km)+' กม.'+(dayDrv(g[d]).length?' · '+esc(dayDrv(g[d]).join(', ')):'')+'</span><span>'+(a ? 'รับรองโดย '+esc(a.name) : 'ยังไม่รับรอง')
       + (rev ? ' <button type="button" data-ap="'+esc(d)+'" style="min-height:34px;font-size:13px">'+(a?'ยกเลิก':'รับรองวันนี้')+'</button>' : '')+'</span></h3>'
-      + '<div class="card" style="padding:0">'+g[d].map(r => itemHtml(r, rev || plate === S.settings.plate)).join('')+'</div></div>';
+      + '<div class="card" style="padding:0">'+g[d].map(r => itemHtml(r, true)).join('')+'</div></div>';
   }).join('') || '<div class="card">ไม่มีบันทึกในเดือนนี้</div>';
 }
 function setMeta(k, v){ S.meta[k] = v; if (!S.dirtyMeta.includes(k)) S.dirtyMeta.push(k); save(); }
@@ -477,7 +532,7 @@ function saveSumMeta(){ const { plate, ym } = repSel(); if (!plate) return; setM
 let syncing = false;
 const setSync = t => $('#sync').textContent = t;
 async function post(body){
-  const r = await fetch(S.settings.api, { method:'POST', body: JSON.stringify(body), headers:{'Content-Type':'text/plain;charset=utf-8'} });
+  const r = await fetch(S.settings.api, { method:'POST', body: JSON.stringify(Object.assign({ token: S.auth && S.auth.token }, body)), headers:{'Content-Type':'text/plain;charset=utf-8'} });
   const j = await r.json(); if (!j.ok) throw new Error(j.error || 'error'); return j;
 }
 const NUMF = ['mileage','lat','lng','acc',...EXP];
@@ -490,6 +545,7 @@ function norm(s){
 async function sync(pullYm){
   const api = S.settings.api;
   if (!api) { setSync('โหมดในเครื่อง'); return; }
+  if (!S.auth || !S.auth.token) { setSync('ยังไม่เข้าสู่ระบบ'); return; }
   if (syncing) return; syncing = true; setSync('กำลังซิงก์…');
   try {
     const un = S.entries.filter(e => !e.synced);
@@ -505,13 +561,14 @@ async function sync(pullYm){
     }
     const months = [...new Set([curYm(), pullYm || $('#rMonth').value || curYm()])];
     for (const ym of months) {
-      const j = await (await fetch(api+'?action=pull&month='+encodeURIComponent(ym))).json();
+      const j = await (await fetch(api+'?action=pull&month='+encodeURIComponent(ym)+'&token='+encodeURIComponent(S.auth.token))).json();
       if (!j.ok) throw new Error(j.error);
       j.entries.forEach(s => { const i = S.entries.findIndex(x => x.id === s.id); if (i < 0) S.entries.push(norm(s)); else if (S.entries[i].synced) S.entries[i] = norm(s); });
       Object.entries(j.meta || {}).forEach(([k, v]) => { if (!S.dirtyMeta.includes(k)) { if (v == null) delete S.meta[k]; else S.meta[k] = v; } });
     }
     save(); setSync('ซิงก์แล้ว '+nowHM());
   } catch (err) {
+    if (String(err.message) === 'AUTH') { S.auth = null; save(); showLogin('หมดเวลาการเข้าสู่ระบบ กรุณาเข้าใหม่'); }
     setSync('ออฟไลน์ · รอส่ง '+S.entries.filter(e => !e.synced).length);
   } finally { syncing = false; renderLog(); renderRep(); }
 }
@@ -648,13 +705,83 @@ function printForms(){
 }
 
 /* ===== ตั้งค่า / แท็บ ===== */
-const SF = [['sPlate','plate'],['sBranch','branch'],['sDriver','driver'],['sBoss','boss'],['sBank','bank'],['sRole','role'],['sReviewer','reviewer'],['sApi','api']];
+const SF = [['sPlate','plate'],['sBranch','branch'],['sDriver','driver'],['sBoss','boss'],['sBank','bank'],['sApi','api']];
+const empAll = () => S.users && S.users.length ? S.users.map(u => [u.code, u.name, u.position, u.branch]) : EMP;
 function fillEmpLists(){
   const opt = e => '<option value="'+esc(e[1])+'" label="'+esc(e[0]+' · '+e[2]+' · '+e[3])+'">';
-  $('#empList').innerHTML = EMP.map(opt).join('');
-  $('#bossList').innerHTML = EMP.filter(e => /ผู้จัดการ|หัวหน้า/.test(e[2])).map(opt).join('');
+  $('#empList').innerHTML = empAll().map(opt).join('');
+  $('#bossList').innerHTML = empAll().filter(e => /ผู้จัดการ|หัวหน้า/.test(e[2])).map(opt).join('');
 }
-function fillSettings(){ fillEmpLists(); SF.forEach(([i,k]) => F(i).value = S.settings[k] || (k === 'role' ? 'tech' : '')); }
+/* ===== ไปกับใคร ===== */
+let withList = [];
+function drawChips(){
+  F('withChips').innerHTML = withList.map((n, i) => '<span class="chip">'+esc(n)+'<button type="button" data-rmw="'+i+'" aria-label="เอาออก">×</button></span>').join('');
+}
+function addWith(){
+  const v = F('fWith').value.trim(); if (!v) return;
+  const hit = empAll().find(e => e[1] === v || e[0] === v);
+  const name = hit ? hit[1] : v;
+  if (me() && name === me().name) { F('fWith').value = ''; return; }
+  if (!withList.includes(name)) withList.push(name);
+  F('fWith').value = ''; drawChips();
+}
+/* ===== เข้าสู่ระบบ ===== */
+let loginMode = 'pin';
+function showLogin(msg){
+  const list = empAll().slice().sort((a, b) => String(a[3]).localeCompare(String(b[3])) || String(a[1]).localeCompare(String(b[1]), 'th'));
+  F('lUser').innerHTML = '<option value="">— เลือกชื่อของคุณ —</option>' + list.map(e => '<option value="'+esc(e[0])+'">'+esc(e[1]+' ('+e[0]+') · '+e[3])+'</option>').join('');
+  F('lErr').textContent = msg || ''; F('lPin').value = ''; F('lNew1').value = ''; F('lNew2').value = '';
+  setLoginMode(); $('#login').hidden = false;
+}
+function setLoginMode(){
+  const u = (S.users || []).find(x => x.code === F('lUser').value);
+  loginMode = u && u.hasPin === false ? 'new' : 'pin';
+  F('lPinBox').hidden = loginMode === 'new'; F('lNewBox').hidden = loginMode !== 'new';
+  F('lGo').textContent = loginMode === 'new' ? 'ตั้งรหัสและเข้าสู่ระบบ' : 'เข้าสู่ระบบ';
+}
+async function loadUsers(){
+  if (!S.settings.api) return;
+  try { const j = await (await fetch(S.settings.api+'?action=users')).json(); if (j.ok) { S.users = j.users; if (j.vehicles) S.vehicles = j.vehicles; save(); fillEmpLists(); fillPlates(); renderLog(); } } catch (e) {}
+}
+async function doLogin(){
+  const code = F('lUser').value; F('lErr').textContent = '';
+  if (!code) { F('lErr').textContent = 'เลือกชื่อก่อน'; return; }
+  if (!S.settings.api) {
+    const e = empAll().find(x => x[0] === code);
+    S.auth = { token:'', user:{ code, name:e[1], position:e[2], branch:e[3], role:/ผู้จัดการ|หัวหน้า/.test(e[2]) ? 'rev' : 'tech' } };
+    save(); afterLogin(); return;
+  }
+  let body;
+  if (loginMode === 'new') {
+    const a = F('lNew1').value, b = F('lNew2').value;
+    if (!/^\d{4,6}$/.test(a)) { F('lErr').textContent = 'PIN ต้องเป็นตัวเลข 4–6 หลัก'; return; }
+    if (a !== b) { F('lErr').textContent = 'รหัสสองช่องไม่ตรงกัน'; return; }
+    body = { action:'setPin', code, pin:a };
+  } else {
+    const pin = F('lPin').value;
+    if (!pin) { F('lErr').textContent = 'ใส่รหัส PIN'; return; }
+    body = { action:'login', code, pin };
+  }
+  F('lGo').disabled = true;
+  try {
+    const r = await fetch(S.settings.api, { method:'POST', body: JSON.stringify(body), headers:{'Content-Type':'text/plain;charset=utf-8'} });
+    const j = await r.json();
+    if (!j.ok) { F('lErr').textContent = LOGIN_ERR[j.error] || ('เข้าสู่ระบบไม่สำเร็จ: '+j.error); if (j.error === 'NOPIN') { const u = S.users.find(x => x.code === code); if (u) u.hasPin = false; setLoginMode(); } return; }
+    S.auth = { token:j.token, user:j.user }; save(); afterLogin();
+  } catch (e) { F('lErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'; }
+  finally { F('lGo').disabled = false; }
+}
+const LOGIN_ERR = { BADPIN:'รหัส PIN ไม่ถูกต้อง', LOCKED:'ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 10 นาที', NOPIN:'ยังไม่ได้ตั้งรหัส — ตั้งรหัสใหม่ด้านล่าง', HASPIN:'บัญชีนี้ตั้งรหัสไว้แล้ว', NOUSER:'ไม่พบชื่อนี้ในระบบ', INACTIVE:'บัญชีนี้ถูกปิดใช้งาน' };
+function afterLogin(){ $('#login').hidden = true; toast('สวัสดี '+me().name); resetForm(); renderLog(); sync(); }
+function logout(){ if (S.entries.some(e => !e.synced) && !confirm('ยังมีรายการที่ยังไม่ได้ส่งเข้าระบบ ออกจากระบบตอนนี้ รายการจะยังอยู่ในเครื่องนี้ ต้องการออกไหม?')) return; S.auth = null; save(); showLogin(); }
+function fillPlates(){
+  const vs = vehicles(), cur = curPlate(), br = [...new Set(vs.map(v => v.branch || 'อื่นๆ'))];
+  F('fPlate').innerHTML = vs.length ? br.map(b => '<optgroup label="'+esc(b)+'">'+vs.filter(v => (v.branch || 'อื่นๆ') === b).map(v => '<option value="'+esc(v.plate)+'"'+(v.plate===cur?' selected':'')+'>'+esc(v.plate)+'</option>').join('')+'</optgroup>').join('') : '<option value="">ยังไม่มีรถในระบบ</option>';
+}
+function fillSettings(){ fillEmpLists();
+  const sv = S.vehicles && S.vehicles.length;
+  F('vehLocal').hidden = !!sv;
+  F('vehList').innerHTML = sv ? '<p class="hint">รถทั้งหมดในระบบ (แก้ไข/เพิ่มรถที่แท็บ Vehicles ใน Google Sheet)</p>' + S.vehicles.map(v => '<div class="m" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>'+esc(v.plate)+'</b> · '+esc(v.branch||'')+(v.keeper?' · ผู้ดูแล '+esc(v.keeper):'')+(v.bank?' · Fleet '+esc(v.bank):'')+'</div>').join('') : ''; SF.forEach(([i,k]) => F(i).value = S.settings[k] || ''); F('meTxt').textContent = me() ? me().name+' · '+me().code+' · '+(isRev()?'ผู้ตรวจสอบ':'ผู้ขับ') : 'ยังไม่ได้เข้าสู่ระบบ'; }
 function showTab(t){
   document.querySelectorAll('.tab').forEach(s => s.hidden = s.id !== 'tab-'+t);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
@@ -665,6 +792,13 @@ function showTab(t){
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { setType(b.dataset.t); hints(); }));
 F('gpsBtn').addEventListener('click', getGps);
+F('fWith').addEventListener('change', addWith);
+F('fPlate').addEventListener('change', () => { S.cur = F('fPlate').value; save(); resetForm(); renderLog(); });
+F('fWith').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); addWith(); } });
+F('lUser').addEventListener('change', setLoginMode);
+F('lGo').addEventListener('click', doLogin);
+['lPin','lNew2'].forEach(i => F(i).addEventListener('keydown', ev => { if (ev.key === 'Enter') doLogin(); }));
+F('logout').addEventListener('click', logout);
 F('fMile').addEventListener('input', hints);
 F('saveBtn').addEventListener('click', saveEntry);
 F('cancelEdit').addEventListener('click', resetForm);
@@ -672,16 +806,17 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if (!t) return;
   if (t.dataset.ed) editEntry(t.dataset.ed);
   if (t.dataset.del) delEntry(t.dataset.del);
+  if (t.dataset.rmw != null) { withList.splice(+t.dataset.rmw, 1); drawChips(); }
   if (t.dataset.ap) {
     const { plate } = repSel(), k = 'appr|'+plate+'|'+t.dataset.ap;
     if (S.meta[k]) setMeta(k, null);
-    else { if (!S.settings.reviewer) { toast('ใส่ชื่อผู้ตรวจสอบในตั้งค่าก่อน'); return; } setMeta(k, { name:S.settings.reviewer, at:new Date().toISOString() }); }
+    else { if (!isRev()) return; setMeta(k, { name:me().name, code:me().code, at:new Date().toISOString() }); }
     renderRep(); sync();
   }
 });
 F('sSave').addEventListener('click', () => {
   SF.forEach(([i,k]) => S.settings[k] = F(i).value.trim());
-  if (!S.settings.plate) return toast('กรอกทะเบียนรถ');
+  if (!S.settings.plate && !(S.vehicles && S.vehicles.length) && !S.settings.api) return toast('กรอกทะเบียนรถ');
   save(); toast('บันทึกการตั้งค่าแล้ว'); resetForm(); renderLog(); sync(); showTab('log');
 });
 F('rPlate').addEventListener('change', renderRep);
@@ -698,8 +833,9 @@ setInterval(() => { if (S.entries.some(e => !e.synced) || S.dirtyMeta.length) sy
 F('rMonth').value = curYm();
 fillEmpLists();
 window.BGTrip = { compute, autoWork, buildWorkbook, groupDays };
-resetForm(); renderLog(); sync();
-if (!S.settings.plate) showTab('set');
+resetForm(); renderLog();
+if (!me()) { showLogin(); loadUsers().then(() => { if (!me()) showLogin(); }); }
+else { sync(); loadUsers(); }
 }
 </script>
 </body>
