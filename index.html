@@ -156,6 +156,8 @@ nav button[hidden],.acts[hidden]{display:none}
     <p class="hint">ผู้ขับ: <b id="fDrvName"></b></p>
     <label>ไปกับใคร (ถ้ามี)<input id="fWith" list="empList" autocomplete="off" placeholder="พิมพ์ชื่อแล้วเลือก เพิ่มได้หลายคน"></label>
     <div class="chips" id="withChips"></div>
+    <button id="backBtn" type="button" class="ghost" style="width:100%;margin-top:12px">ลงบันทึกย้อนหลัง</button>
+    <p class="warn" id="backNote" hidden></p>
     <div class="row2">
       <label>วันที่<input type="date" id="fDate"></label>
       <label>เวลา<input type="time" id="fTime"></label>
@@ -423,6 +425,33 @@ let curType = 'depart', gpsPos = null, editingId = null;
 const F = id => $('#'+id);
 const lastOf = plate => sorted(live().filter(e => e.plate === plate)).pop();
 
+let backMode = false;
+const keyDT = e => e.date + 'T' + e.time;
+function neighbors(plate, date, time, exId){
+  const k = date + 'T' + time, l = sorted(live().filter(e => e.plate === plate && e.id !== exId));
+  let prev = null, next = null;
+  for (const e of l) { if (keyDT(e) <= k) prev = e; else { next = e; break; } }
+  return { prev, next };
+}
+const isBackDT = (d, t) => Math.abs(new Date(d+'T'+t) - new Date()) > 30*60000;
+function applyBack(){
+  const d = F('fDate').value || today(), t = F('fTime').value || nowHM();
+  const on = backMode || isBackDT(d, t);
+  F('backNote').hidden = !on;
+  F('backBtn').textContent = backMode ? 'กลับไปบันทึกปัจจุบัน' : 'ลงบันทึกย้อนหลัง';
+  if (on) {
+    F('backNote').textContent = 'โหมดบันทึกย้อนหลัง: เลือกวันที่และเวลาจริงของรายการ แอปจะไม่จับพิกัดปัจจุบัน และติดป้าย "บันทึกย้อนหลัง" ไว้ในรายงาน เลขไมล์ต้องอยู่ระหว่างรายการก่อนหน้าและถัดไปของรถคันนี้';
+    gpsPos = null; showMap(null); F('gps').className = 'gps'; F('gpsTxt').textContent = 'บันทึกย้อนหลัง — ไม่ใช้พิกัด';
+  }
+  return on;
+}
+function backPrefill(){
+  if (editingId) return;
+  const { prev } = neighbors(curPlate(), F('fDate').value || today(), F('fTime').value || '23:59');
+  setType(prev && prev.type === 'depart' ? 'arrive' : 'depart');
+  F('fMile').value = ''; F('fPlace').value = '';
+  if (prev && curType === 'depart') { F('fMile').value = prev.mileage; if (prev.type === 'arrive') F('fPlace').value = prev.place; }
+}
 function setType(t){ curType = t; document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
 function resetForm(){
   editingId = null; F('cancelEdit').hidden = true; F('saveBtn').textContent = 'บันทึกเช็คอิน';
@@ -430,32 +459,36 @@ function resetForm(){
   const last = lastOf(curPlate());
   setType(last && last.type === 'depart' ? 'arrive' : 'depart');
   ['fPlace','fJob','fDetail','fFuelAmt','fLiters','fToll','fFine','fWater','fElec','fLodge','fOther','fOtherNote'].forEach(i => F(i).value = '');
-  F('fDate').value = today(); F('fTime').value = nowHM();
+  if (!backMode) { F('fDate').value = today(); F('fTime').value = nowHM(); }
+  F('fDate').max = today();
   F('fMile').value = '';
   F('fDrvName').textContent = me() ? me().name : '-';
   const mine = sorted(live().filter(e => me() && e.by === me().code && e.date === today())).pop();
   withList = mine && mine.with ? String(mine.with).split(',').map(x => x.trim()).filter(Boolean) : [];
   F('fWith').value = ''; drawChips();
   if (last && curType === 'depart') { F('fMile').value = last.mileage; if (last.type === 'arrive') F('fPlace').value = last.place; }
+  if (backMode) backPrefill();
   F('expBox').open = false;
   const sv = vehOf(curPlate()) || {};
   F('fFuelType').value = sv.spare ? 'cash' : 'fleet';
   F('spareHint').hidden = !sv.spare;
   F('spareHint').textContent = sv.spare ? 'รถสำรองแทน '+sv.sub+(sv.reason?' ('+sv.reason+')':'')+' — เติมน้ำมันให้เลือก "เงินสด" และเก็บใบเสร็จไว้เบิก' : '';
-  hints(); getGps();
+  hints(); if (!applyBack()) getGps();
 }
 function hints(){
-  const last = lastOf(curPlate());
+  const ed = editingId && S.entries.find(x => x.id === editingId);
+  const nb = neighbors(ed ? ed.plate : curPlate(), F('fDate').value || today(), F('fTime').value || nowHM(), editingId);
+  const last = nb.prev, next = nb.next;
   F('nextHint').textContent = !last ? 'เริ่มบันทึกแรกของรถคันนี้' :
     curType === 'arrive' ? 'กำลังเดินทางจาก "'+last.place+'" ตั้งแต่ '+last.time+' น. ('+thDate(last.date)+')' :
     'บันทึกล่าสุด: '+(last.type==='arrive'?'ถึง':'ออกจาก')+' '+last.place+' เวลา '+last.time+' น.';
   const m = num(F('fMile').value), h = F('mileHint');
   h.className = 'hint';
-  if (last && !editingId) {
-    if (F('fMile').value && m < num(last.mileage)) { h.textContent = 'เลขไมล์น้อยกว่าครั้งก่อน ('+fmt(num(last.mileage))+')'; h.className = 'hint bad'; }
-    else if (F('fMile').value) h.textContent = 'ระยะทางจากบันทึกก่อน: '+fmt(m - num(last.mileage))+' กม.';
-    else h.textContent = 'ไมล์ครั้งก่อน: '+fmt(num(last.mileage));
-  } else h.textContent = '';
+  const rng = 'ไมล์ครั้งก่อน: '+(last ? fmt(num(last.mileage)) : '-') + (next ? ' · รายการถัดไป ('+thDate(next.date)+' '+next.time+'): '+fmt(num(next.mileage)) : '');
+  if (F('fMile').value && last && m < num(last.mileage)) { h.textContent = 'เลขไมล์น้อยกว่ารายการก่อนหน้า ('+fmt(num(last.mileage))+')'; h.className = 'hint bad'; }
+  else if (F('fMile').value && next && m > num(next.mileage)) { h.textContent = 'เลขไมล์มากกว่ารายการถัดไป ('+fmt(num(next.mileage))+' เมื่อ '+thDate(next.date)+' '+next.time+')'; h.className = 'hint bad'; }
+  else if (F('fMile').value && last) h.textContent = 'ระยะทางจากรายการก่อนหน้า: '+fmt(m - num(last.mileage))+' กม.' + (next ? ' · '+rng.split(' · ')[1] : '');
+  else h.textContent = (last || next) ? rng : '';
 }
 function showMap(p, note){
   if (!p) { F('gpsMap').innerHTML = ''; return; }
@@ -490,8 +523,12 @@ function saveEntry(){
   addWith();
   if (!mile || !isFinite(num(mile))) { toast('กรอกเลขไมล์'); F('fMile').focus(); return; }
   const old = editingId ? S.entries.find(e => e.id === editingId) : null;
-  const last = lastOf(plate);
-  if (!old && last && num(mile) < num(last.mileage)) { toast('เลขไมล์น้อยกว่าครั้งก่อน กรุณาตรวจสอบ'); return; }
+  const dD = F('fDate').value || today(), dT = F('fTime').value || nowHM();
+  if (dD > today()) { toast('ลงวันที่ล่วงหน้าไม่ได้'); return; }
+  const nb = neighbors(old ? old.plate : plate, dD, dT, old && old.id);
+  if (nb.prev && num(mile) < num(nb.prev.mileage)) { toast('เลขไมล์น้อยกว่ารายการก่อนหน้า ('+fmt(num(nb.prev.mileage))+') กรุณาตรวจสอบ'); return; }
+  if (nb.next && num(mile) > num(nb.next.mileage)) { toast('เลขไมล์มากกว่ารายการถัดไป ('+fmt(num(nb.next.mileage))+') กรุณาตรวจสอบ'); return; }
+  const isBack = backMode || isBackDT(dD, dT);
   const ft = F('fFuelType').value, fa = num(F('fFuelAmt').value);
   const now = new Date().toISOString();
   const e = Object.assign(old || { id:uid(), createdAt:now, recordedAt:now }, {
@@ -504,11 +541,12 @@ function saveEntry(){
     driver: old ? old.driver : veh.keeper || '', branch: old ? old.branch : veh.branch || '', boss: old ? old.boss : veh.boss || '', bank: old ? old.bank : veh.bank || '',
     synced: false, rev: ((old && old.rev) || 0) + 1, deleted: false
   });
-  if (gpsPos) Object.assign(e, gpsPos);
-  if (!old && !gpsPos) Object.assign(e, { lat:'', lng:'', acc:'' });
+  if (gpsPos && !isBack) Object.assign(e, gpsPos);
+  if (!old && (!gpsPos || isBack)) Object.assign(e, { lat:'', lng:'', acc:'' });
   e.backdated = Math.abs(new Date(e.date+'T'+e.time) - new Date(e.recordedAt)) > 30*60000;
   if (!old) S.entries.push(e);
   save(); toast(old ? 'แก้ไขแล้ว' : (curType === 'depart' ? 'บันทึกออกเดินทางแล้ว' : 'บันทึกถึงที่หมายแล้ว'));
+  if (backMode) { F('fDate').value = e.date; F('fTime').value = e.time; }
   resetForm(); renderLog(); sync();
 }
 function editEntry(id){
@@ -524,7 +562,11 @@ function editEntry(id){
   F('cancelEdit').hidden = false; F('saveBtn').textContent = 'บันทึกการแก้ไข';
   F('gpsTxt').textContent = hasGps(e) ? 'ใช้พิกัดเดิมของรายการนี้' : 'รายการนี้ไม่มีพิกัด'; gpsPos = null;
   F('gps').className = 'gps'; showMap(hasGps(e) ? e : null, 'ตำแหน่งที่บันทึกไว้เดิม (กด "จับพิกัดใหม่" ถ้าต้องการแทนที่)');
-  hints(); scrollTo({ top:0, behavior:'smooth' });
+  if ([...F('fPlate').options].some(o => o.value === e.plate)) F('fPlate').value = e.plate;
+  hints();
+  F('backNote').hidden = false;
+  F('backNote').textContent = 'กำลังแก้ไขรายการ: '+(e.type==='depart'?'ออกจาก':'ถึง')+' '+e.place+' · '+e.plate+' · '+thDate(e.date)+' '+e.time+' น. — แก้วันที่ เวลา เลขไมล์ สถานที่ JOB หรือค่าใช้จ่ายได้ แล้วกด "บันทึกการแก้ไข"';
+  scrollTo({ top:0, behavior:'smooth' });
 }
 function delEntry(id){
   const e = S.entries.find(x => x.id === id); if (!e) return;
@@ -804,7 +846,7 @@ function renderDash(){
     if (vx.spare && x.c.rows.length) add(x.c.rows[0].e, x.p, 'ใช้รถสำรองแทน '+vx.sub+(vx.reason?' ('+vx.reason+')':'')+' · '+fmt(x.c.total)+' กม. · เติมเงินสด '+fmt(x.c.fuelCash,2)+' บาท', 1);
     let lastFuelMile = null;
     x.c.rows.forEach(({ e, flags }, i) => {
-      flags.forEach(f => { if (f === 'ไม่มีพิกัด GPS') noGps++; else add(e, x.p, f, /ลดลง|ไม่ต่อเนื่อง|GPS \(/.test(f) ? 3 : 2); });
+      flags.forEach(f => { if (f === 'ไม่มีพิกัด GPS') noGps++; else add(e, x.p, f, /ลดลง|ไม่ต่อเนื่อง|GPS \(/.test(f) ? 3 : f === 'บันทึกย้อนหลัง' ? 1 : 2); });
       const fa = num(e.fuelFleet) + num(e.fuelCash), li = num(e.liters);
       if (num(e.fuelCash) > 0 && !vx.spare) add(e, x.p, 'เติมน้ำมันด้วยเงินสด '+fmt(e.fuelCash,2)+' บาท ทั้งที่รถมี Fleet Card', 1);
       if (fa > 0 && !li) add(e, x.p, 'เติมน้ำมัน '+fmt(fa,2)+' บาท แต่ไม่ระบุลิตร');
@@ -996,6 +1038,12 @@ F('lGo').addEventListener('click', doLogin);
 ['lPin','lNew2'].forEach(i => F(i).addEventListener('keydown', ev => { if (ev.key === 'Enter') doLogin(); }));
 F('logout').addEventListener('click', logout);
 F('fMile').addEventListener('input', hints);
+F('backBtn').addEventListener('click', () => {
+  backMode = !backMode;
+  if (backMode) { const d = new Date(); d.setDate(d.getDate() - 1); F('fDate').value = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); F('fTime').value = '08:00'; F('fDate').focus(); }
+  resetForm();
+});
+['fDate','fTime'].forEach(i => F(i).addEventListener('change', () => { if (editingId) { hints(); return; } if ((backMode || isBackDT(F('fDate').value, F('fTime').value))) backPrefill(); hints(); if (!applyBack() && !gpsPos) getGps(); }));
 F('saveBtn').addEventListener('click', saveEntry);
 F('cancelEdit').addEventListener('click', resetForm);
 document.addEventListener('click', ev => {
