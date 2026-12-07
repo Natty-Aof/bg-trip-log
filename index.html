@@ -113,6 +113,8 @@ nav button[hidden],.acts[hidden]{display:none}
   <div class="box">
     <h1>เข้าสู่ระบบ</h1>
     <p class="hint">บันทึกการใช้รถ FM-HR-043 · Beyond Green</p>
+    <label>สาขา</label>
+    <div class="seg" id="lBranch" style="grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:4px"></div>
     <label>ชื่อพนักงาน<select id="lUser"></select></label>
     <div id="lPinBox">
       <label>รหัส PIN<input id="lPin" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></label>
@@ -914,11 +916,20 @@ function addWith(){
 /* ===== เข้าสู่ระบบ ===== */
 let loginMode = 'pin';
 function showLogin(msg){
-  const list = empEvery().slice().sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'th'));
-  const brs = [...new Set(list.map(e => e[3] || 'อื่นๆ'))].sort();
-  F('lUser').innerHTML = '<option value="">— เลือกชื่อของคุณ —</option>' + brs.map(b => '<optgroup label="สาขา'+esc(b)+'">' + list.filter(e => (e[3] || 'อื่นๆ') === b).map(e => '<option value="'+esc(e[0])+'">'+esc(e[1]+' ('+e[0]+')')+'</option>').join('') + '</optgroup>').join('');
+  const brs = [...new Set(empEvery().map(e => e[3] || 'อื่นๆ'))].sort((a, b) => BR_ORDER(a) - BR_ORDER(b));
+  if (!brs.includes(loginBr)) loginBr = (S.lastLogin && brs.includes(S.lastLogin.br)) ? S.lastLogin.br : brs[0];
+  F('lBranch').innerHTML = brs.map(b => '<button type="button" data-lbr="'+esc(b)+'" class="'+(b===loginBr?'on':'')+'" style="min-height:48px;font-size:16px">'+esc(b)+'</button>').join('');
+  fillLoginUsers();
   F('lErr').textContent = msg || ''; F('lPin').value = ''; F('lNew1').value = ''; F('lNew2').value = '';
   setLoginMode(); $('#login').hidden = false;
+}
+let loginBr = '';
+const BR_ORDER = b => { const i = ['ภูเก็ต','สมุย','กระบี่'].indexOf(b); return i < 0 ? 9 : i; };
+function fillLoginUsers(){
+  const list = empEvery().filter(e => (e[3] || 'อื่นๆ') === loginBr).sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'th'));
+  F('lUser').innerHTML = '<option value="">— เลือกชื่อของคุณ ('+list.length+' คน) —</option>' + list.map(e => '<option value="'+esc(e[0])+'">'+esc(e[1]+' ('+e[0]+')')+'</option>').join('');
+  if (S.lastLogin && list.some(e => e[0] === S.lastLogin.code)) F('lUser').value = S.lastLogin.code;
+  setLoginMode();
 }
 function setLoginMode(){
   const u = (S.users || []).find(x => x.code === F('lUser').value);
@@ -954,7 +965,7 @@ async function doLogin(){
     const r = await fetch(S.settings.api, { method:'POST', body: JSON.stringify(body), headers:{'Content-Type':'text/plain;charset=utf-8'} });
     const j = await r.json();
     if (!j.ok) { F('lErr').textContent = LOGIN_ERR[j.error] || ('เข้าสู่ระบบไม่สำเร็จ: '+j.error); if (j.error === 'NOPIN') { const u = S.users.find(x => x.code === code); if (u) u.hasPin = false; setLoginMode(); } return; }
-    S.auth = { token:j.token, user:j.user }; save(); afterLogin();
+    S.auth = { token:j.token, user:j.user }; S.lastLogin = { code, br: loginBr }; save(); afterLogin();
   } catch (e) { F('lErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'; }
   finally { F('lGo').disabled = false; }
 }
@@ -1034,6 +1045,7 @@ F('spOk').addEventListener('click', () => {
 });
 F('fWith').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); addWith(); } });
 F('lUser').addEventListener('change', setLoginMode);
+F('lBranch').addEventListener('click', ev => { const b = ev.target.closest('[data-lbr]'); if (!b) return; loginBr = b.dataset.lbr; document.querySelectorAll('#lBranch button').forEach(x => x.classList.toggle('on', x === b)); fillLoginUsers(); });
 F('lGo').addEventListener('click', doLogin);
 ['lPin','lNew2'].forEach(i => F(i).addEventListener('keydown', ev => { if (ev.key === 'Enter') doLogin(); }));
 F('logout').addEventListener('click', logout);
