@@ -87,6 +87,11 @@ nav button[hidden],.acts[hidden]{display:none}
 .chip button{min-height:30px;width:30px;padding:0;border:0;background:none;font-size:18px;line-height:1}
 .vr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--bg)}
 .vr .row2 label,.vr .row3 label{margin-top:6px}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+.tasks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.tasks button{min-height:44px;padding:0 14px;border-radius:99px;font-size:15px;background:var(--bg)}
+.tasks button.on{background:var(--g);border-color:var(--g);color:#fff}
+.tasks button.on::before{content:"✓ "}
 .me{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:15px}
 @media(max-width:420px){.row3{grid-template-columns:1fr 1fr}.acts{grid-template-columns:1fr}}
 @media print{
@@ -166,10 +171,10 @@ nav button[hidden],.acts[hidden]{display:none}
     </div>
     <label>เลขไมล์ (กม.)<input id="fMile" inputmode="numeric" autocomplete="off"></label>
     <p class="hint" id="mileHint"></p>
-    <div class="row2">
-      <label>เลขที่ JOB<input id="fJob" inputmode="numeric" autocomplete="off"></label>
-      <label>รายละเอียดการทำงาน<input id="fDetail" list="detailList" autocomplete="off" placeholder="เช่น เช็คประจำเดือน"></label>
-    </div>
+    <label>เลขที่ JOB<input id="fJob" inputmode="numeric" autocomplete="off"></label>
+    <label>รายละเอียดการทำงาน (เลือกได้มากกว่า 1 ข้อ)</label>
+    <div class="tasks" id="fTasks"></div>
+    <input id="fDetailOther" list="detailList" autocomplete="off" placeholder="ระบุงานอื่นๆ" hidden>
     <datalist id="detailList"></datalist>
     <details id="expBox">
       <summary>ค่าใช้จ่าย (ถ้ามี)</summary>
@@ -406,12 +411,33 @@ function compute(plate, ym){
   t.days = [...new Set(list.map(e => e.date))];
   return t;
 }
+const TASKS = ['ไปตรวจเช็ครถประจำเดือน','ตรวจเช็ครถ Warranty','ไปซ่อมรถ','ไปส่งอะไหล่','ไปรับเช็ค/วางบิล','ไปส่งรถ/รับรถ','ไปซื้อของ','อื่นๆ'];
+function splitDetail(str){
+  const sel = new Set(); let other = [];
+  String(str || '').split(', ').map(x => x.trim()).filter(Boolean).forEach(x => {
+    if (TASKS.includes(x)) sel.add(x);
+    else if (x.indexOf('อื่นๆ:') === 0) { sel.add('อื่นๆ'); other.push(x.slice(6).trim()); }
+    else { sel.add('อื่นๆ'); other.push(x); }
+  });
+  return { sel, other: other.join(', ') };
+}
+function drawTasks(sel){
+  F('fTasks').innerHTML = TASKS.map(t => '<button type="button" data-task="'+esc(t)+'" class="'+(sel.has(t)?'on':'')+'">'+esc(t)+'</button>').join('');
+  F('fDetailOther').hidden = !sel.has('อื่นๆ');
+}
+function setDetail(str){ const d = splitDetail(str); drawTasks(d.sel); F('fDetailOther').value = d.other; }
+function getDetail(){
+  const sel = [...document.querySelectorAll('#fTasks button.on')].map(b => b.dataset.task);
+  const other = F('fDetailOther').value.trim();
+  return sel.map(t => t === 'อื่นๆ' ? (other ? 'อื่นๆ: '+other : 'อื่นๆ') : t).join(', ');
+}
 function autoWork(c){
   const g = new Map();
   c.rows.forEach(({e}) => {
-    const d = String(e.detail || '').trim(); if (!d) return;
-    if (!g.has(d)) g.set(d, []);
-    const p = String(e.place || '').trim(); if (e.type === 'arrive' && p && !g.get(d).includes(p)) g.get(d).push(p);
+    String(e.detail || '').split(', ').map(x => x.trim()).filter(Boolean).forEach(d => {
+      if (!g.has(d)) g.set(d, []);
+      const p = String(e.place || '').trim(); if (e.type === 'arrive' && p && !g.get(d).includes(p)) g.get(d).push(p);
+    });
   });
   return [...g].map(([d, ps], i) => (i+1)+'. '+d+(ps.length ? '  '+ps.join('  ') : '')).join('\n');
 }
@@ -455,12 +481,27 @@ function backPrefill(){
   if (prev && curType === 'depart') { F('fMile').value = prev.mileage; if (prev.type === 'arrive') F('fPlace').value = prev.place; }
 }
 function setType(t){ curType = t; document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
+/* ลำดับ ออกจาก→ถึง: บังคับตามรายการล่าสุดของรถ ยกเว้นทริปที่ค้างจากวันก่อนหรือของคนอื่น */
+function seqRule(){
+  if (editingId || backMode || isBackDT(F('fDate').value || today(), F('fTime').value || nowHM())) return null;
+  const last = lastOf(curPlate());
+  if (!last) return 'depart';
+  if (last.type === 'arrive') return 'depart';
+  if (last.date !== today() || (me() && last.by && last.by !== me().code)) return null;
+  return 'arrive';
+}
+function lockSeg(){
+  const r = seqRule();
+  document.querySelectorAll('.seg button').forEach(b => { b.disabled = !!r && b.dataset.t !== r; });
+  if (r && curType !== r) setType(r);
+}
 function resetForm(){
   editingId = null; F('cancelEdit').hidden = true; F('saveBtn').textContent = 'บันทึกเช็คอิน';
   fillPlates();
   const last = lastOf(curPlate());
   setType(last && last.type === 'depart' ? 'arrive' : 'depart');
-  ['fPlace','fJob','fDetail','fFuelAmt','fLiters','fToll','fFine','fWater','fElec','fLodge','fOther','fOtherNote'].forEach(i => F(i).value = '');
+  setDetail('');
+  ['fPlace','fJob','fFuelAmt','fLiters','fToll','fFine','fWater','fElec','fLodge','fOther','fOtherNote'].forEach(i => F(i).value = '');
   if (!backMode) { F('fDate').value = today(); F('fTime').value = nowHM(); }
   F('fDate').max = today();
   F('fMile').value = '';
@@ -470,6 +511,7 @@ function resetForm(){
   F('fWith').value = ''; drawChips();
   if (last && curType === 'depart') { F('fMile').value = last.mileage; if (last.type === 'arrive') F('fPlace').value = last.place; }
   if (backMode) backPrefill();
+  lockSeg();
   F('expBox').open = false;
   const sv = vehOf(curPlate()) || {};
   F('fFuelType').value = sv.spare ? 'cash' : 'fleet';
@@ -531,12 +573,14 @@ function saveEntry(){
   if (nb.prev && num(mile) < num(nb.prev.mileage)) { toast('เลขไมล์น้อยกว่ารายการก่อนหน้า ('+fmt(num(nb.prev.mileage))+') กรุณาตรวจสอบ'); return; }
   if (nb.next && num(mile) > num(nb.next.mileage)) { toast('เลขไมล์มากกว่ารายการถัดไป ('+fmt(num(nb.next.mileage))+') กรุณาตรวจสอบ'); return; }
   const isBack = isBackDT(dD, dT);
+  const rule = old ? null : seqRule();
+  if (rule && curType !== rule) { toast(rule === 'depart' ? 'ต้องกด "ออกจาก" ก่อน — รถคันนี้บันทึก "ถึง" ไปแล้ว' : 'ต้องกด "ถึง" ก่อน — รถคันนี้ยังอยู่ระหว่างเดินทาง'); setType(rule); lockSeg(); hints(); return; }
   if (!old && !isBack && !gpsPos) { toast('ต้องจับพิกัดก่อนบันทึก — กด "จับพิกัดใหม่" แล้วรอให้แผนที่ขึ้น'); F('gps').className = 'gps low'; F('gps').scrollIntoView({ behavior:'smooth', block:'center' }); if (F('gpsTxt').textContent.indexOf('กำลัง') < 0) getGps(); return; }
   const ft = F('fFuelType').value, fa = num(F('fFuelAmt').value);
   const now = new Date().toISOString();
   const e = Object.assign(old || { id:uid(), createdAt:now, recordedAt:now }, {
     plate: old ? old.plate : plate, date: F('fDate').value || today(), time: F('fTime').value || nowHM(), type: curType,
-    place, drv: old ? old.drv : me().name, by: old ? old.by : me().code, with: withList.join(', '), mileage: num(mile), jobNo: F('fJob').value.trim(), detail: F('fDetail').value.trim(),
+    place, drv: old ? old.drv : me().name, by: old ? old.by : me().code, with: withList.join(', '), mileage: num(mile), jobNo: F('fJob').value.trim(), detail: getDetail(),
     fuelFleet: ft === 'fleet' ? fa : 0, fuelCash: ft === 'cash' ? fa : 0, liters: num(F('fLiters').value),
     toll: num(F('fToll').value), fine: num(F('fFine').value), water: num(F('fWater').value), elec: num(F('fElec').value),
     lodge: num(F('fLodge').value), other: num(F('fOther').value), otherNote: F('fOtherNote').value.trim(),
@@ -555,9 +599,9 @@ function saveEntry(){
 function editEntry(id){
   const e = S.entries.find(x => x.id === id); if (!e) return;
   if (!canEdit(e)) return toast('แก้ไขได้เฉพาะรายการของตัวเอง');
-  showTab('log'); editingId = id; setType(e.type);
+  showTab('log'); editingId = id; setType(e.type); lockSeg();
   F('fPlace').value = e.place; F('fDrvName').textContent = e.drv || e.driver || '-'; withList = e.with ? String(e.with).split(',').map(x => x.trim()).filter(Boolean) : []; drawChips(); F('fDate').value = e.date; F('fTime').value = e.time; F('fMile').value = e.mileage;
-  F('fJob').value = e.jobNo || ''; F('fDetail').value = e.detail || '';
+  F('fJob').value = e.jobNo || ''; setDetail(e.detail || '');
   F('fFuelType').value = num(e.fuelCash) > 0 ? 'cash' : 'fleet'; F('fFuelAmt').value = (num(e.fuelFleet) + num(e.fuelCash)) || '';
   [['fLiters','liters'],['fToll','toll'],['fFine','fine'],['fWater','water'],['fElec','elec'],['fLodge','lodge'],['fOther','other']].forEach(([i,k]) => F(i).value = num(e[k]) || '');
   F('fOtherNote').value = e.otherNote || '';
@@ -606,7 +650,7 @@ function renderLog(){
   $('#hdrSub').textContent = (pl ? pl+(vv.branch?' · '+vv.branch:'') : 'ยังไม่มีรถในระบบ') + (me() ? ' · '+me().name : '');
   const places = [...new Set(live().map(e => e.place).filter(Boolean))], dets = [...new Set(live().map(e => e.detail).filter(Boolean))];
   $('#placeList').innerHTML = places.map(p => '<option value="'+esc(p)+'">').join('');
-  $('#detailList').innerHTML = dets.map(p => '<option value="'+esc(p)+'">').join('');
+  $('#detailList').innerHTML = [...new Set(live().flatMap(e => splitDetail(e.detail).other ? [splitDetail(e.detail).other] : []))].map(p => '<option value="'+esc(p)+'">').join('');
   if (!st.plate) { $('#logList').innerHTML = '<div class="card">ยังไม่มีรถในระบบ — ผู้ดูแลเพิ่มรถในแท็บ Vehicles ของ Google Sheet</div>'; return; }
   const c = compute(st.plate, curYm()), g = groupDays(c), days = Object.keys(g).sort().reverse().slice(0, 5);
   $('#logList').innerHTML = days.length ? days.map(d => {
@@ -1028,6 +1072,7 @@ document.querySelectorAll('nav button').forEach(b => b.addEventListener('click',
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { setType(b.dataset.t); hints(); }));
 F('gpsBtn').addEventListener('click', getGps);
 F('fWith').addEventListener('change', addWith);
+F('fTasks').addEventListener('click', ev => { const b = ev.target.closest('[data-task]'); if (!b) return; b.classList.toggle('on'); if (b.dataset.task === 'อื่นๆ') { F('fDetailOther').hidden = !b.classList.contains('on'); if (!F('fDetailOther').hidden) F('fDetailOther').focus(); } });
 F('fPlate').addEventListener('change', () => {
   if (F('fPlate').value === '__spare') {
     F('spSub').innerHTML = fleet().map(v => '<option value="'+esc(v.plate)+'">'+esc(v.plate+(v.branch?' · '+v.branch:''))+'</option>').join('');
@@ -1056,7 +1101,7 @@ F('backBtn').addEventListener('click', () => {
   if (backMode) { const d = new Date(); d.setDate(d.getDate() - 1); F('fDate').value = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); F('fTime').value = '08:00'; F('fDate').focus(); }
   resetForm();
 });
-['fDate','fTime'].forEach(i => F(i).addEventListener('change', () => { if (editingId) { hints(); return; } if ((backMode || isBackDT(F('fDate').value, F('fTime').value))) backPrefill(); hints(); if (!applyBack() && !gpsPos) getGps(); }));
+['fDate','fTime'].forEach(i => F(i).addEventListener('change', () => { if (editingId) { hints(); return; } if ((backMode || isBackDT(F('fDate').value, F('fTime').value))) backPrefill(); lockSeg(); hints(); if (!applyBack() && !gpsPos) getGps(); }));
 F('saveBtn').addEventListener('click', saveEntry);
 F('cancelEdit').addEventListener('click', resetForm);
 document.addEventListener('click', ev => {
