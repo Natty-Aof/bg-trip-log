@@ -438,7 +438,7 @@ function neighbors(plate, date, time, exId){
 const isBackDT = (d, t) => Math.abs(new Date(d+'T'+t) - new Date()) > 30*60000;
 function applyBack(){
   const d = F('fDate').value || today(), t = F('fTime').value || nowHM();
-  const on = backMode || isBackDT(d, t);
+  const on = isBackDT(d, t);
   F('backNote').hidden = !on;
   F('backBtn').textContent = backMode ? 'กลับไปบันทึกปัจจุบัน' : 'ลงบันทึกย้อนหลัง';
   if (on) {
@@ -508,7 +508,7 @@ function getGps(){
     F('gpsTxt').textContent = low ? 'พิกัดคลาดเคลื่อนสูง ±'+gpsPos.acc+' ม. — ออกไปที่โล่งแล้วจับใหม่' : 'ได้พิกัดแล้ว ±'+gpsPos.acc+' ม.';
     showMap(gpsPos, low ? 'สัญญาณ GPS อ่อน หมุดอาจไม่ตรง แนะนำให้จับพิกัดใหม่' : '');
     if (!F('fPlace').value) { const n = nearPlace(gpsPos); if (n) { F('fPlace').value = n; F('gpsTxt').textContent += ' · ใกล้ '+n; } }
-  }, err => { F('gpsTxt').textContent = err.code === 1 ? 'ไม่ได้อนุญาตตำแหน่ง — เปิดสิทธิ์ Location ให้เบราว์เซอร์' : 'จับพิกัดไม่สำเร็จ ลองกดอีกครั้ง'; },
+  }, err => { box.className = 'gps low'; F('gpsTxt').textContent = err.code === 1 ? 'ยังไม่ได้อนุญาตตำแหน่ง — ต้องเปิด Location ให้เบราว์เซอร์ก่อนจึงจะบันทึกได้ (ตั้งค่ามือถือ > ความเป็นส่วนตัว/ตำแหน่ง > อนุญาตเบราว์เซอร์ แล้วกด "จับพิกัดใหม่")' : 'จับพิกัดไม่สำเร็จ — ออกไปที่โล่งแล้วกด "จับพิกัดใหม่" (ต้องได้พิกัดก่อนจึงบันทึกได้)'; },
   { enableHighAccuracy:true, timeout:20000, maximumAge:30000 });
 }
 function nearPlace(p){
@@ -530,7 +530,8 @@ function saveEntry(){
   const nb = neighbors(old ? old.plate : plate, dD, dT, old && old.id);
   if (nb.prev && num(mile) < num(nb.prev.mileage)) { toast('เลขไมล์น้อยกว่ารายการก่อนหน้า ('+fmt(num(nb.prev.mileage))+') กรุณาตรวจสอบ'); return; }
   if (nb.next && num(mile) > num(nb.next.mileage)) { toast('เลขไมล์มากกว่ารายการถัดไป ('+fmt(num(nb.next.mileage))+') กรุณาตรวจสอบ'); return; }
-  const isBack = backMode || isBackDT(dD, dT);
+  const isBack = isBackDT(dD, dT);
+  if (!old && !isBack && !gpsPos) { toast('ต้องจับพิกัดก่อนบันทึก — กด "จับพิกัดใหม่" แล้วรอให้แผนที่ขึ้น'); F('gps').className = 'gps low'; F('gps').scrollIntoView({ behavior:'smooth', block:'center' }); if (F('gpsTxt').textContent.indexOf('กำลัง') < 0) getGps(); return; }
   const ft = F('fFuelType').value, fa = num(F('fFuelAmt').value);
   const now = new Date().toISOString();
   const e = Object.assign(old || { id:uid(), createdAt:now, recordedAt:now }, {
@@ -848,7 +849,7 @@ function renderDash(){
     if (vx.spare && x.c.rows.length) add(x.c.rows[0].e, x.p, 'ใช้รถสำรองแทน '+vx.sub+(vx.reason?' ('+vx.reason+')':'')+' · '+fmt(x.c.total)+' กม. · เติมเงินสด '+fmt(x.c.fuelCash,2)+' บาท', 1);
     let lastFuelMile = null;
     x.c.rows.forEach(({ e, flags }, i) => {
-      flags.forEach(f => { if (f === 'ไม่มีพิกัด GPS') noGps++; else add(e, x.p, f, /ลดลง|ไม่ต่อเนื่อง|GPS \(/.test(f) ? 3 : f === 'บันทึกย้อนหลัง' ? 1 : 2); });
+      flags.forEach(f => { if (f === 'ไม่มีพิกัด GPS') { noGps++; if (!e.backdated) add(e, x.p, 'เช็คอินโดยไม่จับพิกัด GPS', 2); } else add(e, x.p, f, /ลดลง|ไม่ต่อเนื่อง|GPS \(/.test(f) ? 3 : f === 'บันทึกย้อนหลัง' ? 1 : 2); });
       const fa = num(e.fuelFleet) + num(e.fuelCash), li = num(e.liters);
       if (num(e.fuelCash) > 0 && !vx.spare) add(e, x.p, 'เติมน้ำมันด้วยเงินสด '+fmt(e.fuelCash,2)+' บาท ทั้งที่รถมี Fleet Card', 1);
       if (fa > 0 && !li) add(e, x.p, 'เติมน้ำมัน '+fmt(fa,2)+' บาท แต่ไม่ระบุลิตร');
