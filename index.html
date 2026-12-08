@@ -379,6 +379,8 @@ function compute(plate, ym){
   const list = sorted(live().filter(e => e.plate === plate && inRange(e, ym)));
   const rows = list.map((e, i) => {
     const p = list[i-1], r = { e, dist:null, dur:null, gps:null, flags:[] };
+    r.work = String(e.detail || '').trim() || (e.type === 'arrive' && p && p.type === 'depart' ? String(p.detail || '').trim() : '');
+    if (e.type === 'arrive' && !r.work) r.flags.push('ไม่ระบุว่าไปทำอะไร');
     if (p) {
       r.dist = num(e.mileage) - num(p.mileage);
       if (r.dist < 0) r.flags.push('เลขไมล์ลดลง');
@@ -411,7 +413,7 @@ function compute(plate, ym){
   t.days = [...new Set(list.map(e => e.date))];
   return t;
 }
-const TASKS = ['ไปตรวจเช็ครถประจำเดือน','ตรวจเช็ครถ Warranty','ไปซ่อมรถ','ไปส่งอะไหล่','ไปรับเช็ค/วางบิล','ไปส่งรถ/รับรถ','ไปซื้อของ','อื่นๆ'];
+const TASKS = ['ไปตรวจเช็ครถประจำเดือน','ตรวจเช็ครถ Warranty','ไปซ่อมรถ','ไปส่งอะไหล่','ไปรับเช็ค/วางบิล','ไปส่งรถ/รับรถ','ไปซื้อของ','กลับสาขา/ออฟฟิศ','อื่นๆ'];
 function splitDetail(str){
   const sel = new Set(); let other = [];
   String(str || '').split(', ').map(x => x.trim()).filter(Boolean).forEach(x => {
@@ -432,14 +434,19 @@ function getDetail(){
   return sel.map(t => t === 'อื่นๆ' ? (other ? 'อื่นๆ: '+other : 'อื่นๆ') : t).join(', ');
 }
 function autoWork(c){
-  const g = new Map();
-  c.rows.forEach(({e}) => {
-    String(e.detail || '').split(', ').map(x => x.trim()).filter(Boolean).forEach(d => {
-      if (!g.has(d)) g.set(d, []);
-      const p = String(e.place || '').trim(); if (e.type === 'arrive' && p && !g.get(d).includes(p)) g.get(d).push(p);
+  /* สรุปตามงาน: งานไหน ไปที่ไหน วันไหน (นับจากรายการ "ถึง") */
+  const g = new Map(), dm = d => +d.slice(8,10)+'/'+ +d.slice(5,7);
+  c.rows.forEach(r => {
+    const e = r.e, p = String(e.place || '').trim();
+    if (e.type !== 'arrive' || !p) return;
+    r.work.split(', ').map(x => x.trim()).filter(x => x && x !== 'กลับสาขา/ออฟฟิศ').forEach(d => {
+      if (!g.has(d)) g.set(d, { n:0, pl:new Map() });
+      const o = g.get(d); o.n++;
+      if (!o.pl.has(p)) o.pl.set(p, []);
+      const ds = o.pl.get(p); if (!ds.includes(dm(e.date))) ds.push(dm(e.date));
     });
   });
-  return [...g].map(([d, ps], i) => (i+1)+'. '+d+(ps.length ? '  '+ps.join('  ') : '')).join('\n');
+  return [...g].map(([d, o], i) => (i+1)+'. '+d+' ('+o.n+' ครั้ง): '+[...o.pl].map(([p, ds]) => p+' ['+ds.join(', ')+']').join(' · ')).join('\n');
 }
 function vInfo(plate, rows){
   const last = [...rows].reverse().find(r => r.e.driver)?.e || {};
@@ -510,6 +517,7 @@ function resetForm(){
   withList = mine && mine.with ? String(mine.with).split(',').map(x => x.trim()).filter(Boolean) : [];
   F('fWith').value = ''; drawChips();
   if (last && curType === 'depart') { F('fMile').value = last.mileage; if (last.type === 'arrive') F('fPlace').value = last.place; }
+  if (last && curType === 'arrive' && last.type === 'depart' && last.detail) setDetail(last.detail);
   if (backMode) backPrefill();
   lockSeg();
   F('expBox').open = false;
@@ -573,6 +581,9 @@ function saveEntry(){
   if (nb.prev && num(mile) < num(nb.prev.mileage)) { toast('เลขไมล์น้อยกว่ารายการก่อนหน้า ('+fmt(num(nb.prev.mileage))+') กรุณาตรวจสอบ'); return; }
   if (nb.next && num(mile) > num(nb.next.mileage)) { toast('เลขไมล์มากกว่ารายการถัดไป ('+fmt(num(nb.next.mileage))+') กรุณาตรวจสอบ'); return; }
   const isBack = isBackDT(dD, dT);
+  const det = getDetail();
+  if (!det && (curType === 'arrive' || !old)) { toast('เลือก "รายละเอียดการทำงาน" ว่าไปทำอะไร อย่างน้อย 1 ข้อ'); F('fTasks').scrollIntoView({ behavior:'smooth', block:'center' }); return; }
+  if (/(^|, )อื่นๆ$|(^|, )อื่นๆ,/.test(det)) { toast('ระบุงาน "อื่นๆ" ว่าทำอะไร'); F('fDetailOther').focus(); return; }
   const rule = old ? null : seqRule();
   if (rule && curType !== rule) { toast(rule === 'depart' ? 'ต้องกด "ออกจาก" ก่อน — รถคันนี้บันทึก "ถึง" ไปแล้ว' : 'ต้องกด "ถึง" ก่อน — รถคันนี้ยังอยู่ระหว่างเดินทาง'); setType(rule); lockSeg(); hints(); return; }
   if (!old && !isBack && !gpsPos) { toast('ต้องจับพิกัดก่อนบันทึก — กด "จับพิกัดใหม่" แล้วรอให้แผนที่ขึ้น'); F('gps').className = 'gps low'; F('gps').scrollIntoView({ behavior:'smooth', block:'center' }); if (F('gpsTxt').textContent.indexOf('กำลัง') < 0) getGps(); return; }
@@ -580,7 +591,7 @@ function saveEntry(){
   const now = new Date().toISOString();
   const e = Object.assign(old || { id:uid(), createdAt:now, recordedAt:now }, {
     plate: old ? old.plate : plate, date: F('fDate').value || today(), time: F('fTime').value || nowHM(), type: curType,
-    place, drv: old ? old.drv : me().name, by: old ? old.by : me().code, with: withList.join(', '), mileage: num(mile), jobNo: F('fJob').value.trim(), detail: getDetail(),
+    place, drv: old ? old.drv : me().name, by: old ? old.by : me().code, with: withList.join(', '), mileage: num(mile), jobNo: F('fJob').value.trim(), detail: det,
     fuelFleet: ft === 'fleet' ? fa : 0, fuelCash: ft === 'cash' ? fa : 0, liters: num(F('fLiters').value),
     toll: num(F('fToll').value), fine: num(F('fFine').value), water: num(F('fWater').value), elec: num(F('fElec').value),
     lodge: num(F('fLodge').value), other: num(F('fOther').value), otherNote: F('fOtherNote').value.trim(),
@@ -632,7 +643,7 @@ function itemHtml(r, tools){
   [['toll','ทางด่วน'],['fine','ค่าปรับ'],['water','ค่าน้ำ'],['elec','ค่าไฟ'],['lodge','ที่พัก'],['other',e.otherNote||'อื่นๆ']].forEach(([k,l]) => { if (num(e[k])) exp.push(l+' '+fmt(e[k],2)); });
   return '<div class="it"><div class="t">'+esc(e.time)+'</div><div>'
     + '<span class="tag'+(e.type==='arrive'?' a':'')+'">'+(e.type==='depart'?'ออกจาก':'ถึง')+'</span><b>'+esc(e.place)+'</b>'
-    + '<div class="m">'+((e.drv||e.driver)?'ผู้ขับ '+esc(e.drv||e.driver)+(e.with?' (ไปกับ '+esc(e.with)+')':'')+' · ':'')+'ไมล์ '+fmt(e.mileage)+(e.jobNo?' · JOB '+esc(e.jobNo):'')+(e.detail?' · '+esc(e.detail):'')
+    + '<div class="m">'+((e.drv||e.driver)?'ผู้ขับ '+esc(e.drv||e.driver)+(e.with?' (ไปกับ '+esc(e.with)+')':'')+' · ':'')+'ไมล์ '+fmt(e.mileage)+(e.jobNo?' · JOB '+esc(e.jobNo):'')+(r.work||e.detail?' · <b>'+esc(r.work||e.detail)+'</b>':'')
     + (r.dur!=null?' · ใช้เวลา '+hm(r.dur):'')+(hasGps(e)?' · <a href="https://maps.google.com/?q='+(+e.lat)+','+(+e.lng)+'" target="_blank" rel="noopener">แผนที่</a>':'')+(e.synced?'':' · รอส่ง')+'</div>'
     + (exp.length?'<div class="m">'+esc(exp.join(' · '))+'</div>':'')
     + r.flags.map(f => '<span class="flag">'+esc(f)+'</span>').join('')
@@ -784,7 +795,7 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
       const e = r.e, row = ws.getRow(rn);
       const showDist = r.dist != null && (e.type === 'arrive' || r.dist !== 0);
       row.values = [ i === 0 ? thDate(d) : '', e.time, (e.type === 'depart' ? 'ออกจาก ' : 'ถึง ')+e.place, r.dur != null ? hm(r.dur) : '',
-        e.detail || '', e.jobNo || '', num(e.mileage), showDist ? r.dist : '',
+        r.work || e.detail || '', e.jobNo || '', num(e.mileage), showDist ? r.dist : '',
         num(e.fuelFleet) || '', num(e.fuelCash) || '', num(e.toll) || '', num(e.fine) || '', num(e.water) || '', num(e.elec) || '', num(e.lodge) || '',
         num(e.other) ? num(e.other) : '', i === list.length-1 ? dayDrv(list).join(', ') : '', i === list.length-1 && apprFn(d) ? apprFn(d).name : '',
         hasGps(e) ? { text:(+e.lat).toFixed(5)+', '+(+e.lng).toFixed(5), hyperlink:'https://maps.google.com/?q='+(+e.lat)+','+(+e.lng) } : 'ไม่มีพิกัด' ];
@@ -849,7 +860,7 @@ function printForms(){
   const c = compute(plate, ym), v = vInfo(plate, c.rows), g = groupDays(c), m2 = x => x ? fmt(x,2) : '';
   let rows = '';
   Object.keys(g).sort().forEach(d => g[d].forEach((r, i) => { const e = r.e, a = appr(plate, d), last = i === g[d].length-1;
-    rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc(e.detail||'')+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
+    rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc(r.work||e.detail||'')+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
       + ['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<td class="r">'+m2(num(e[k]))+'</td>').join('')
       + '<td>'+(last?esc(dayDrv(g[d]).join(', ')):'')+'</td><td>'+(last&&a?esc(a.name):'')+'</td></tr>'; }));
   const work = $('#rWork').value.split('\n').filter(s => s.trim());
@@ -1069,7 +1080,7 @@ function showTab(t){
 }
 
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { setType(b.dataset.t); hints(); }));
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { setType(b.dataset.t); if (!editingId && curType === 'arrive' && !getDetail()) { const l = lastOf(curPlate()); if (l && l.type === 'depart' && l.detail) setDetail(l.detail); } hints(); }));
 F('gpsBtn').addEventListener('click', getGps);
 F('fWith').addEventListener('change', addWith);
 F('fTasks').addEventListener('click', ev => { const b = ev.target.closest('[data-task]'); if (!b) return; b.classList.toggle('on'); if (b.dataset.task === 'อื่นๆ') { F('fDetailOther').hidden = !b.classList.contains('on'); if (!F('fDetailOther').hidden) F('fDetailOther').focus(); } });
