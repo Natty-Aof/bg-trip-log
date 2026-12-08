@@ -399,6 +399,7 @@ function compute(plate, ym){
     if (e.backdated) r.flags.push('บันทึกย้อนหลัง');
     return r;
   });
+  rows.forEach((r, i) => { if (!r.work && r.e.type === 'depart' && rows[i+1] && rows[i+1].e.type === 'arrive') r.work = rows[i+1].work; });
   const sum = k => list.reduce((a, e) => a + num(e[k]), 0);
   const t = { rows, start: list.length ? num(list[0].mileage) : 0, end: list.length ? num(list[list.length-1].mileage) : 0 };
   t.total = t.end - t.start;
@@ -655,6 +656,7 @@ const dayDrv = list => {
   const w = [...new Set(list.flatMap(r => String(r.e.with || '').split(',').map(x => x.trim())).filter(x => x && !d.includes(x)))];
   return w.length ? [d.join(', ') + ' (ไปกับ ' + w.join(', ') + ')'] : d;
 };
+const rowDrv = r => { const d = r.e.drv || r.e.driver || ''; return d + (r.e.with ? ' (ไปกับ ' + r.e.with + ')' : ''); };
 function groupDays(c){ const g = {}; c.rows.forEach(r => (g[r.e.date] = g[r.e.date] || []).push(r)); return g; }
 function renderLog(){
   const pl = curPlate(), vv = vehOf(pl) || {}, st = { plate: pl };
@@ -692,7 +694,7 @@ function renderRep(){
        ['น้ำมันที่เติม (ลิตร)',fmt(c.liters,2)],['ค่าน้ำมันรวม (บาท)',fmt(c.fuelAmt,2)],['จำนวนครั้งที่เติม',c.fuelCount+' ครั้ง'],['ค่าใช้จ่ายอื่น (บาท)',fmt(c.otherExp,2)],['เงินสดที่ต้องเบิก (บาท)',fmt(c.cashTotal,2)],['เติมด้วยเงินสด (บาท)',fmt(c.fuelCash,2)]]
       .map(([l,x]) => '<div><span>'+l+'</span><b>'+x+'</b></div>').join('') + '</div>'
     + (c.flagCount ? '<div class="warn">มี '+c.flagCount+' จุดที่ควรตรวจสอบ (ดูป้ายสีส้มด้านล่าง) ก่อนส่งสำนักงานใหญ่</div>' : '') + '</div>';
-  if (document.activeElement !== $('#rWork')) $('#rWork').value = m.work != null ? m.work : autoWork(c);
+  if (document.activeElement !== $('#rWork')) $('#rWork').value = m.edited && m.work != null ? m.work : autoWork(c);
   if (document.activeElement !== $('#rRemark')) $('#rRemark').value = m.remark || '';
   const g = groupDays(c), rev = isRev();
   $('#dayBox').innerHTML = Object.keys(g).sort().map(d => {
@@ -703,7 +705,7 @@ function renderRep(){
   }).join('') || '<div class="card">ไม่มีบันทึกในเดือนนี้</div>';
 }
 function setMeta(k, v){ S.meta[k] = v; if (!S.dirtyMeta.includes(k)) S.dirtyMeta.push(k); save(); }
-function saveSumMeta(){ const { plate, ym } = repSel(); if (!plate) return; setMeta('sum|'+plate+'|'+ym, { work: $('#rWork').value, remark: $('#rRemark').value }); clearTimeout(workTimer); workTimer = setTimeout(() => sync(), 1500); }
+function saveSumMeta(){ const { plate, ym } = repSel(); if (!plate) return; const o = S.meta['sum|'+plate+'|'+ym] || {}; setMeta('sum|'+plate+'|'+ym, { work: $('#rWork').value, remark: $('#rRemark').value, edited: !!(o.edited || saveSumMeta.typed) }); saveSumMeta.typed = false; clearTimeout(workTimer); workTimer = setTimeout(() => sync(), 1500); }
 
 /* ===== ซิงก์กับ GAS ===== */
 let syncing = false;
@@ -797,7 +799,7 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
       row.values = [ i === 0 ? thDate(d) : '', e.time, (e.type === 'depart' ? 'ออกจาก ' : 'ถึง ')+e.place, r.dur != null ? hm(r.dur) : '',
         r.work || e.detail || '', e.jobNo || '', num(e.mileage), showDist ? r.dist : '',
         num(e.fuelFleet) || '', num(e.fuelCash) || '', num(e.toll) || '', num(e.fine) || '', num(e.water) || '', num(e.elec) || '', num(e.lodge) || '',
-        num(e.other) ? num(e.other) : '', i === list.length-1 ? dayDrv(list).join(', ') : '', i === list.length-1 && apprFn(d) ? apprFn(d).name : '',
+        num(e.other) ? num(e.other) : '', rowDrv(r), apprFn(d) ? apprFn(d).name : 'รอรับรอง',
         hasGps(e) ? { text:(+e.lat).toFixed(5)+', '+(+e.lng).toFixed(5), hyperlink:'https://maps.google.com/?q='+(+e.lat)+','+(+e.lng) } : 'ไม่มีพิกัด' ];
       for (let k = 1; k <= 19; k++) box(row.getCell(k), { fmt: k === 7 || k === 8 ? '#,##0' : k >= 9 && k <= 16 ? '#,##0.00' : undefined, al:{ horizontal: k <= 2 || k === 4 || k === 6 ? 'center' : k >= 7 && k <= 16 ? 'right' : 'left' } });
       if (num(e.other) && e.otherNote) row.getCell(16).note = e.otherNote;
@@ -862,7 +864,7 @@ function printForms(){
   Object.keys(g).sort().forEach(d => g[d].forEach((r, i) => { const e = r.e, a = appr(plate, d), last = i === g[d].length-1;
     rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc(r.work||e.detail||'')+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
       + ['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<td class="r">'+m2(num(e[k]))+'</td>').join('')
-      + '<td>'+(last?esc(dayDrv(g[d]).join(', ')):'')+'</td><td>'+(last&&a?esc(a.name):'')+'</td></tr>'; }));
+      + '<td>'+esc(rowDrv(r))+'</td><td>'+(a?esc(a.name):'<span style="color:#999">รอรับรอง</span>')+'</td></tr>'; }));
   const work = $('#rWork').value.split('\n').filter(s => s.trim());
   while (work.length < 8) work.push('');
   $('#printArea').innerHTML =
@@ -1146,8 +1148,8 @@ bindRange('rPreset', 'rFrom', 'rTo', () => { renderRep(); sync(repSel().ym); });
 bindRange('dPreset', 'dFrom', 'dTo', () => { renderDash(); sync(keyOf(F('dFrom').value, F('dTo').value)); });
 F('dBranch').addEventListener('change', renderDash);
 F('rRefresh').addEventListener('click', () => { if (!S.settings.api) toast('ยังไม่ได้เชื่อมระบบกลาง (ตั้งค่า > URL)'); sync(repSel().ym); });
-F('rAuto').addEventListener('click', () => { const { plate, ym } = repSel(); if (!plate) return; $('#rWork').value = autoWork(compute(plate, ym)); saveSumMeta(); });
-F('rWork').addEventListener('input', saveSumMeta);
+F('rAuto').addEventListener('click', () => { const { plate, ym } = repSel(); if (!plate) return; $('#rWork').value = autoWork(compute(plate, ym)); const k = 'sum|'+plate+'|'+ym; setMeta(k, Object.assign({}, S.meta[k], { work: $('#rWork').value, edited: false })); sync(); });
+F('rWork').addEventListener('input', () => { saveSumMeta.typed = true; saveSumMeta(); });
 F('rRemark').addEventListener('input', saveSumMeta);
 F('xlsBtn').addEventListener('click', exportXlsx);
 F('prtBtn').addEventListener('click', printForms);
