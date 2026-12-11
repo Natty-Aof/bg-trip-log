@@ -467,6 +467,7 @@ function vInfo(plate, rows){
   const v = vehOf(plate) || {};
   return { plate, plateLbl: plate + (v.spare ? ' (รถสำรองแทน '+v.sub+(v.reason?' · '+v.reason:'')+')' : ''), branch: v.branch || last.branch || '', driver: v.keeper || last.driver || '', boss: v.boss || last.boss || '', bank: v.spare ? 'เงินสด (รถสำรอง)' : (v.bank || last.bank || '') };
 }
+const litTxt = e => num(e.liters) > 0 ? ' (เติม '+fmt(e.liters,2)+' ลิตร)' : '';
 const appr = (plate, date) => S.meta['appr|'+plate+'|'+date];
 
 /* ===== ฟอร์มเช็คอิน ===== */
@@ -812,7 +813,7 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
       const e = r.e, row = ws.getRow(rn);
       const showDist = r.dist != null && (e.type === 'arrive' || r.dist !== 0);
       row.values = [ i === 0 ? thDate(d) : '', e.time, (e.type === 'depart' ? 'ออกจาก ' : 'ถึง ')+e.place, r.dur != null ? hm(r.dur) : '',
-        r.work || e.detail || '', e.jobNo || '', num(e.mileage), showDist ? r.dist : '',
+        (r.work || e.detail || '') + litTxt(e), e.jobNo || '', num(e.mileage), showDist ? r.dist : '',
         num(e.fuelFleet) || '', num(e.fuelCash) || '', num(e.toll) || '', num(e.fine) || '', num(e.water) || '', num(e.elec) || '', num(e.lodge) || '',
         num(e.other) ? num(e.other) : '', rowDrv(r), apprFn(d) ? apprFn(d).name : 'รอรับรอง',
         hasGps(e) ? { text:(+e.lat).toFixed(5)+', '+(+e.lng).toFixed(5), hyperlink:'https://maps.google.com/?q='+(+e.lat)+','+(+e.lng) } : 'ไม่มีพิกัด' ];
@@ -877,7 +878,7 @@ function printForms(){
   const c = compute(plate, ym), v = vInfo(plate, c.rows), g = groupDays(c), m2 = x => x ? fmt(x,2) : '';
   let rows = '';
   Object.keys(g).sort().forEach(d => g[d].forEach((r, i) => { const e = r.e, a = appr(plate, d), last = i === g[d].length-1;
-    rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc(r.work||e.detail||'')+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
+    rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc((r.work||e.detail||'')+litTxt(e))+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
       + ['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<td class="r">'+m2(num(e[k]))+'</td>').join('')
       + '<td>'+esc(rowDrv(r))+'</td><td>'+(a?esc(a.name):'<span style="color:#999">รอรับรอง</span>')+'</td></tr>'; }));
   const work = $('#rWork').value.split('\n').filter(s => s.trim());
