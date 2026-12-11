@@ -181,7 +181,7 @@ nav button[hidden],.acts[hidden]{display:none}
       <div class="row3">
         <label>เติมน้ำมันด้วย<select id="fFuelType"><option value="fleet">Fleet Card</option><option value="cash">เงินสด</option></select></label>
         <label>ค่าน้ำมัน (บาท)<input id="fFuelAmt" inputmode="decimal"></label>
-        <label>จำนวน (ลิตร)<input id="fLiters" inputmode="decimal"></label>
+        <label>จำนวน (ลิตร) * ถ้ามีเติมน้ำมัน<input id="fLiters" inputmode="decimal"></label>
       </div>
       <div class="row3">
         <label>ค่าทางด่วน<input id="fToll" inputmode="decimal"></label>
@@ -602,6 +602,7 @@ function saveEntry(){
   if (rule && curType !== rule) { toast(rule === 'depart' ? 'ต้องกด "ออกจาก" ก่อน — รถคันนี้บันทึก "ถึง" ไปแล้ว' : 'ต้องกด "ถึง" ก่อน — รถคันนี้ยังอยู่ระหว่างเดินทาง'); setType(rule); lockSeg(); hints(); return; }
   if (!old && !isBack && !gpsPos) { toast('ต้องจับพิกัดก่อนบันทึก — กด "จับพิกัดใหม่" แล้วรอให้แผนที่ขึ้น'); F('gps').className = 'gps low'; F('gps').scrollIntoView({ behavior:'smooth', block:'center' }); if (F('gpsTxt').textContent.indexOf('กำลัง') < 0) getGps(); return; }
   const ft = F('fFuelType').value, fa = num(F('fFuelAmt').value);
+  if (fa > 0 && !(num(F('fLiters').value) > 0)) { toast('เติมน้ำมันต้องกรอกจำนวนลิตรด้วย (ดูจากใบเสร็จ)'); F('expBox').open = true; F('fLiters').focus(); return; }
   const now = new Date().toISOString();
   const e = Object.assign(old || { id:uid(), createdAt:now, recordedAt:now }, {
     plate: old ? old.plate : plate, date: F('fDate').value || today(), time: F('fTime').value || nowHM(), type: curType,
