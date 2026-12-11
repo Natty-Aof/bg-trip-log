@@ -279,6 +279,17 @@ nav button[hidden],.acts[hidden]{display:none}
   <div class="card">
     <b>ผู้ใช้</b>
     <div class="me"><span id="meTxt"></span><button id="logout" type="button">ออกจากระบบ</button></div>
+    <details id="pinBox" style="margin-top:10px"><summary><b>เปลี่ยนรหัส PIN</b></summary>
+      <div class="row2"><label>รหัสเดิม<input id="pOld" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></label>
+      <label>รหัสใหม่ (ตัวเลข 4–6 หลัก)<input id="pNew" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label></div>
+      <label>ยืนยันรหัสใหม่<input id="pNew2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+      <button id="pSave" class="primary" type="button" style="margin-top:8px">บันทึกรหัสใหม่</button>
+    </details>
+    <details id="rstBox" style="margin-top:10px" hidden><summary><b>รีเซ็ตรหัสพนักงาน (กรณีลืมรหัส)</b></summary>
+      <p class="hint">กดรีเซ็ตแล้ว พนักงานคนนั้นจะตั้งรหัสใหม่เองตอนเข้าแอปครั้งถัดไป</p>
+      <label>พนักงาน<select id="rstUser"></select></label>
+      <button id="rstBtn" type="button" style="margin-top:8px">รีเซ็ตรหัส</button>
+    </details>
   </div>
   <div class="card">
     <b>การเชื่อมต่อระบบกลาง</b>
@@ -1132,7 +1143,7 @@ async function saveVehicles(){
   catch (e) { toast(e.message === 'FORBIDDEN' ? 'เฉพาะผู้ดูแลระบบ (admin) เท่านั้น' : 'บันทึกไม่สำเร็จ: '+e.message); }
   finally { F('vehSave').disabled = false; }
 }
-function fillSettings(){ fillEmpLists(); fillSig();
+function fillSettings(){ fillEmpLists(); fillSig(); fillPinBox();
   const sv = S.vehicles && S.vehicles.length, admin = me() && me().role === 'admin' && S.settings.api;
   F('vehLocal').hidden = !!sv || !!S.settings.api;
   F('vehEdit').hidden = !admin;
@@ -1142,6 +1153,17 @@ function fillSettings(){ fillEmpLists(); fillSig();
   }
   if (admin) { F('vehList').innerHTML = ''; } else
   F('vehList').innerHTML = sv ? '<p class="hint">รถทั้งหมดในระบบ (แก้ไข/เพิ่มรถที่แท็บ Vehicles ใน Google Sheet)</p>' + S.vehicles.map(v => '<div class="m" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>'+esc(v.plate)+'</b> · '+esc(v.branch||'')+(v.keeper?' · ผู้ดูแล '+esc(v.keeper):'')+(v.bank?' · Fleet '+esc(v.bank):'')+'</div>').join('') : ''; SF.forEach(([i,k]) => F(i).value = S.settings[k] || ''); F('meTxt').textContent = me() ? me().name+' · '+me().code+' · '+(ROLE_TH[role()] || role())+(myBranch()?' · สาขา'+myBranch():'') : 'ยังไม่ได้เข้าสู่ระบบ'; }
+/* ===== รหัส PIN ===== */
+const PIN_ERR = { BADPIN:'รหัสเดิมไม่ถูกต้อง', FORBIDDEN:'ไม่มีสิทธิ์รีเซ็ตรหัสของคนนี้', NOUSER:'ไม่พบพนักงาน', 'unknown action':'ระบบหลังบ้านยังไม่ได้อัปเดต' };
+function fillPinBox(){
+  const ok = !!(me() && S.settings.api);
+  F('pinBox').hidden = !ok;
+  const can = ok && (isAdmin() || role() === 'rev');
+  F('rstBox').hidden = !can; if (!can) return;
+  const list = (S.users || []).filter(u => u.code !== me().code && (isAdmin() || (u.branch === myBranch() && u.role !== 'admin')))
+    .sort((a, b) => BR_ORDER(a.branch) - BR_ORDER(b.branch) || a.name.localeCompare(b.name, 'th'));
+  F('rstUser').innerHTML = list.map(u => '<option value="'+esc(u.code)+'">'+esc(u.name)+' · '+esc(u.code)+(isAdmin() && u.branch ? ' · '+esc(u.branch) : '')+(u.hasPin === false ? ' (ยังไม่ตั้งรหัส)' : '')+'</option>').join('');
+}
 /* ===== ลายเซ็น ===== */
 function fillSig(){
   const card = F('sigCard'); if (!card) return;
@@ -1223,6 +1245,20 @@ F('lBranch').addEventListener('click', ev => { const b = ev.target.closest('[dat
 F('lGo').addEventListener('click', doLogin);
 ['lPin','lNew2'].forEach(i => F(i).addEventListener('keydown', ev => { if (ev.key === 'Enter') doLogin(); }));
 F('logout').addEventListener('click', logout);
+F('pSave').addEventListener('click', async () => {
+  const o = F('pOld').value.trim(), n = F('pNew').value.trim(), n2 = F('pNew2').value.trim();
+  if (!o) return toast('ใส่รหัสเดิม');
+  if (!/^\d{4,6}$/.test(n)) return toast('รหัสใหม่ต้องเป็นตัวเลข 4–6 หลัก');
+  if (n !== n2) return toast('รหัสใหม่ทั้งสองช่องไม่ตรงกัน');
+  try { await post({ action:'changePin', oldPin:o, pin:n }); ['pOld','pNew','pNew2'].forEach(i => F(i).value = ''); F('pinBox').open = false; toast('เปลี่ยนรหัสเรียบร้อย'); }
+  catch (e) { toast(PIN_ERR[e.message] || ('เปลี่ยนรหัสไม่สำเร็จ: '+e.message)); }
+});
+F('rstBtn').addEventListener('click', async () => {
+  const code = F('rstUser').value, u = (S.users || []).find(x => x.code === code); if (!u) return;
+  if (!confirm('รีเซ็ตรหัสของ '+u.name+' ?')) return;
+  try { await post({ action:'resetPin', code }); u.hasPin = false; save(); fillPinBox(); toast('รีเซ็ตรหัสของ '+u.name+' แล้ว — ให้เขาตั้งรหัสใหม่ตอนเข้าแอป'); }
+  catch (e) { toast(PIN_ERR[e.message] || ('รีเซ็ตไม่สำเร็จ: '+e.message)); }
+});
 F('fMile').addEventListener('input', hints);
 F('backBtn').addEventListener('click', () => {
   backMode = !backMode;
