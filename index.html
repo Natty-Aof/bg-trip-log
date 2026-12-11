@@ -714,7 +714,8 @@ const dayDrv = list => {
   const w = [...new Set(list.flatMap(r => String(r.e.with || '').split(',').map(x => x.trim())).filter(x => x && !d.includes(x)))];
   return w.length ? [d.join(', ') + ' (ไปกับ ' + w.join(', ') + ')'] : d;
 };
-const rowDrv = r => { const d = r.e.drv || r.e.driver || ''; return d + (r.e.with ? ' (ไปกับ ' + r.e.with + ')' : ''); };
+const firstName = n => String(n || '').trim().split(/\s+/)[0] || '';
+const rowDrv = r => [r.e.drv || r.e.driver || '', ...String(r.e.with || '').split(/[,،、]+/)].map(firstName).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', ');
 function groupDays(c){ const g = {}; c.rows.forEach(r => (g[r.e.date] = g[r.e.date] || []).push(r)); return g; }
 function renderLog(){
   const pl = curPlate(), vv = vehOf(pl) || {}, st = { plate: pl };
