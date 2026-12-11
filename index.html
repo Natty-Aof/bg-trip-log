@@ -380,6 +380,8 @@ const role = () => (me() && me().role) || 'tech';
 const isAdmin = () => role() === 'admin';
 const isRev = () => ['rev','admin'].includes(role());            // รับรองรายวันได้
 const isStaff = () => ['clerk','rev','admin'].includes(role());  // ดูรายงานทั้งสาขา / พิมพ์ / แดชบอร์ด
+const REGIONS = { 'หัวหิน':'หัวหิน' }; /* สาขาที่ไม่อยู่ในนี้ = ภาคใต้ */
+const regionOf = b => REGIONS[b] || 'ภาคใต้';
 const ROLE_TH = { tech:'ช่าง/ผู้ขับ', clerk:'แอดมินสาขา', rev:'หัวหน้า/ผู้ตรวจสอบ', admin:'ผู้จัดการเขต (ทุกสาขา)' };
 const myBranch = () => (me() && me().branch) || '';
 const inMyBranch = br => isAdmin() || !myBranch() || !br || br === myBranch();
@@ -953,10 +955,15 @@ function renderDash(){
   const key = keyOf(F('dFrom').value, F('dTo').value), r = rangeOf(key);
   const brOf = p => (vehOf(p) || {}).branch || (sorted(live().filter(e => e.plate === p)).pop() || {}).branch || 'อื่นๆ';
   const allPlates = [...new Set([...vehicles().map(v => v.plate), ...live().filter(e => inRange(e, key)).map(e => e.plate)].filter(Boolean))].filter(p => inMyBranch(brOf(p)));
-  const brs = [...new Set(allPlates.map(brOf))], curBr = F('dBranch').value;
-  F('dBranch').innerHTML = isAdmin() ? '<option value="">ทุกสาขา</option>' + brs.map(b => '<option'+(b===curBr?' selected':'')+'>'+esc(b)+'</option>').join('') : '<option value="">'+esc(myBranch() || 'สาขาของฉัน')+'</option>';
+  const brs = [...new Set(allPlates.map(brOf))].sort((a, b) => BR_ORDER(a) - BR_ORDER(b)), curBr = F('dBranch').value || '@ภาคใต้';
+  const regs = [...new Set(brs.map(regionOf))].sort((a, b) => a === 'ภาคใต้' ? -1 : b === 'ภาคใต้' ? 1 : a.localeCompare(b, 'th'));
+  F('dBranch').innerHTML = isAdmin() ? regs.map(rg => { const bs = brs.filter(b => regionOf(b) === rg);
+      return '<optgroup label="'+esc(rg)+'">' + (bs.length > 1 || rg === 'ภาคใต้' ? '<option value="@'+esc(rg)+'"'+(curBr==='@'+rg?' selected':'')+'>'+esc(rg)+' — ทุกสาขา ('+esc(bs.join(' '))+')</option>' : '')
+        + bs.map(b => '<option value="'+esc(b)+'"'+(b===curBr?' selected':'')+'>'+esc(b)+'</option>').join('') + '</optgroup>'; }).join('')
+    : '<option value="">'+esc(myBranch() || 'สาขาของฉัน')+'</option>';
   F('dBranch').disabled = !isAdmin();
-  const plates = allPlates.filter(p => !F('dBranch').value || brOf(p) === F('dBranch').value);
+  const fv = F('dBranch').value;
+  const plates = allPlates.filter(p => !fv || (fv[0] === '@' ? regionOf(brOf(p)) === fv.slice(1) : brOf(p) === fv));
   const rows = plates.map(p => { const c = compute(p, key); return { p, lbl: p + ((vehOf(p) || {}).spare ? ' (สำรอง)' : ''), br: brOf(p), c, kml: c.liters > 0 && c.total > 0 ? c.total / c.liters : null, bkm: c.total > 0 && c.fuelAmt > 0 ? c.fuelAmt / c.total : null }; });
   const T = k => rows.reduce((a, x) => a + (x.c[k] || 0), 0);
   const km = T('total'), lit = T('liters'), amt = T('fuelAmt'), cnt = T('fuelCount'), oth = T('otherExp'), cashF = T('fuelCash');
@@ -993,7 +1000,7 @@ function renderDash(){
   const daily = {}; rows.forEach(x => x.c.rows.forEach(({ e }) => { const fa = num(e.fuelFleet) + num(e.fuelCash); if (fa) daily[e.date] = (daily[e.date] || 0) + fa; }));
   const dKeys = Object.keys(daily).sort(), maxD = Math.max(1, ...Object.values(daily));
   box.innerHTML =
-    '<div class="card"><b>'+thMonth(key)+(F('dBranch').value?' · '+esc(F('dBranch').value):isAdmin()?' · ทุกสาขา':' · สาขา'+esc(myBranch()))+' · '+rows.length+' คัน</b>'
+    '<div class="card"><b>'+thMonth(key)+(fv?' · '+esc(fv[0]==='@'?fv.slice(1)+' (ทุกสาขา)':'สาขา'+fv):' · สาขา'+esc(myBranch()))+' · '+rows.length+' คัน</b>'
     + '<div class="kpi" style="margin-top:10px">'
     + [['ระยะทางรวม (กม.)',fmt(km)],['น้ำมันที่เติม (ลิตร)',fmt(lit,2)],['ค่าน้ำมันรวม (บาท)',fmt(amt,2)],['จำนวนครั้งที่เติม',fmt(cnt)+' ครั้ง'],
        ['เฉลี่ย กม./ลิตร',lit&&km?fmt(km/lit,1):'-'],['ค่าน้ำมัน บาท/กม.',km&&amt?fmt(amt/km,2):'-'],['เติมด้วยเงินสด (บาท)',fmt(cashF,2)],['ค่าใช้จ่ายอื่น (บาท)',fmt(oth,2)],['จุดที่ต้องตรวจสอบ',an.length+' จุด']]
@@ -1043,7 +1050,7 @@ function showLogin(msg){
   setLoginMode(); $('#login').hidden = false;
 }
 let loginBr = '';
-const BR_ORDER = b => { const i = ['ภูเก็ต','สมุย','กระบี่'].indexOf(b); return i < 0 ? 9 : i; };
+const BR_ORDER = b => { const i = ['ภูเก็ต','สมุย','กระบี่','หัวหิน'].indexOf(b); return i < 0 ? 9 : i; };
 function fillLoginUsers(){
   const list = empEvery().filter(e => (e[3] || 'อื่นๆ') === loginBr).sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'th'));
   F('lUser').innerHTML = '<option value="">— เลือกชื่อของคุณ ('+list.length+' คน) —</option>' + list.map(e => '<option value="'+esc(e[0])+'">'+esc(e[1]+' ('+e[0]+')')+'</option>').join('');
@@ -1100,7 +1107,7 @@ function fillPlates(){
   F('spareList').innerHTML = sp.map(v => '<option value="'+esc(v.plate)+'">').join('');
 }
 let vehDraft = null;
-const BRANCHES = ['ภูเก็ต','สมุย','กระบี่'];
+const BRANCHES = ['ภูเก็ต','สมุย','กระบี่','หัวหิน'];
 function drawVehRows(){
   F('vehRows').innerHTML = vehDraft.map((v, i) => '<div class="vr" data-i="'+i+'">'
     + '<div class="row2"><label>ทะเบียน *<input data-k="plate" value="'+esc(v.plate)+'"></label>'
