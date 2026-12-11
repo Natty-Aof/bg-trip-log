@@ -878,8 +878,8 @@ function printForms(){
   const c = compute(plate, ym), v = vInfo(plate, c.rows), g = groupDays(c), m2 = x => x ? fmt(x,2) : '';
   let rows = '';
   Object.keys(g).sort().forEach(d => g[d].forEach((r, i) => { const e = r.e, a = appr(plate, d), last = i === g[d].length-1;
-    rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc((r.work||e.detail||'')+litTxt(e))+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
-      + ['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<td class="r">'+m2(num(e[k]))+'</td>').join('')
+    rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc(r.work||e.detail||'')+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
+      + ['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<td class="r">'+m2(num(e[k]))+((k==='fuelFleet'||k==='fuelCash') && num(e[k]) && num(e.liters) ? '<br><small>('+fmt(e.liters,2)+' ลิตร)</small>' : '')+'</td>').join('')
       + '<td>'+esc(rowDrv(r))+'</td><td>'+(a?esc(a.name):'<span style="color:#999">รอรับรอง</span>')+'</td></tr>'; }));
   const work = $('#rWork').value.split('\n').filter(s => s.trim());
   while (work.length < 8) work.push('');
