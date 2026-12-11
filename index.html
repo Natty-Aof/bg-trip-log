@@ -743,10 +743,10 @@ function renderRep(){
   const pend = Object.keys(g).filter(d => !appr(plate, d)).length, mc = S.meta[mcKey(plate, ym)], mgr = isAdmin() || (me() && me().name === v.boss);
   $('#apAllBox').innerHTML = !rev || !Object.keys(g).length ? '' : '<div class="card"><b>การรับรอง</b><div class="m hint">'
     + (pend ? 'ยังไม่รับรอง '+pend+' วัน จากทั้งหมด '+Object.keys(g).length+' วัน' : 'รับรองรายวันครบทุกวันแล้ว')
-    + (mc ? ' · แบบสรุปรับรองโดย '+esc(mc.name)+' ('+thDate(mc.at.slice(0,10))+')' : mgr ? ' · แบบสรุปยังไม่ได้รับรอง' : '')+'</div>'
+    + (mc ? ' · ใบสรุปรับรองโดย '+esc(mc.name)+' ('+thDate(mc.at.slice(0,10))+')' : mgr ? ' · ใบสรุปยังไม่ได้รับรอง' : '')+'</div>'
     + '<div class="row2" style="margin-top:8px">'
-    + ((pend || (mgr && !mc)) ? '<button type="button" class="primary" id="apAll">รับรองทั้งหมด'+(mgr?' (รายวัน + แบบสรุป)':' ('+pend+' วัน)')+'</button>' : '')
-    + (mc && mgr ? '<button type="button" id="apMcUndo">ยกเลิกรับรองแบบสรุป</button>' : '')
+    + (pend ? '<button type="button" class="primary" id="apAll">รับรองรายวันทั้งหมด ('+pend+' วัน)</button>' : '')
+    + (mgr ? (mc ? '<button type="button" id="apMcUndo">ยกเลิกรับรองใบสรุป</button>' : '<button type="button" class="primary" id="apMc">รับรองใบปะหน้าสรุป</button>') : '')
     + '</div>' + (sigOf(me() && me().code) ? '' : '<p class="hint">ยังไม่มีลายเซ็นของคุณ — ตั้งได้ที่แท็บตั้งค่า</p>') + '</div>';
   $('#dayBox').innerHTML = Object.keys(g).sort().map(d => {
     const a = appr(plate, d), km = g[d].reduce((s, r) => s + (r.e.type === 'arrive' && r.dist > 0 ? r.dist : 0), 0);
@@ -1239,8 +1239,15 @@ document.addEventListener('click', ev => {
     if (!isRev()) return;
     const { plate, ym } = repSel(), c = compute(plate, ym), v = vInfo(plate, c.rows), stamp = { name:me().name, code:me().code, at:new Date().toISOString() };
     let n = 0; Object.keys(groupDays(c)).forEach(d => { const k = 'appr|'+plate+'|'+d; if (!S.meta[k]) { setMeta(k, stamp); n++; } });
-    const mgr = isAdmin() || me().name === v.boss; if (mgr) setMeta(mcKey(plate, ym), stamp);
-    renderRep(); sync(); toast('รับรองแล้ว '+n+' วัน'+(mgr ? ' และแบบสรุปประจำเดือน' : ''));
+    renderRep(); sync(); toast('รับรองรายวันแล้ว '+n+' วัน');
+  }
+  if (t.id === 'apMc') {
+    const { plate, ym } = repSel(), c = compute(plate, ym), v = vInfo(plate, c.rows);
+    if (!(isAdmin() || me().name === v.boss)) return toast('ใบสรุปรับรองได้เฉพาะผู้จัดการ/ผู้บังคับบัญชาของรถ');
+    const pend = Object.keys(groupDays(c)).filter(d => !appr(plate, d)).length;
+    if (pend && !confirm('ยังมี '+pend+' วันที่ยังไม่รับรองรายวัน — รับรองใบสรุปเลยหรือไม่?')) return;
+    setMeta(mcKey(plate, ym), { name:me().name, code:me().code, at:new Date().toISOString() });
+    renderRep(); sync(); toast('รับรองใบปะหน้าสรุปแล้ว');
   }
   if (t.id === 'apMcUndo') { const { plate, ym } = repSel(); setMeta(mcKey(plate, ym), null); renderRep(); sync(); }
 });
