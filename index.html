@@ -212,7 +212,7 @@ nav button[hidden],.acts[hidden]{display:none}
   </div>
   <div id="sumBox"></div>
   <div class="card">
-    <label>ลักษณะงาน/ภารกิจหลักที่ดำเนินการ (สร้างจากบันทึกให้อัตโนมัติ แก้ไขได้)<textarea id="rWork" rows="7"></textarea></label>
+    <label>ลักษณะงาน/ภารกิจหลักที่ดำเนินการ — สรุปตามสถานที่ที่ไป (ไม่รวมออฟฟิศ) สร้างจากบันทึกให้อัตโนมัติ แก้ไขได้<textarea id="rWork" rows="7"></textarea></label>
     <button id="rAuto" class="ghost" type="button" style="margin-top:8px">สร้างใหม่จากบันทึก</button>
     <label>หมายเหตุ<textarea id="rRemark" rows="3"></textarea></label>
   </div>
@@ -434,20 +434,33 @@ function getDetail(){
   const other = F('fDetailOther').value.trim();
   return sel.map(t => t === 'อื่นๆ' ? (other ? 'อื่นๆ: '+other : 'อื่นๆ') : t).join(', ');
 }
-function autoWork(c){
-  /* สรุปตามงาน: งานไหน ไปที่ไหน วันไหน (นับจากรายการ "ถึง") */
+const isOffice = p => /^(ออฟฟิศ|ออฟฟิส|ออฟฟิต|office|สำนักงาน)/i.test(String(p || "").trim());
+function placeSummary(c){
+  /* สรุปตามสถานที่ (ไม่รวมออฟฟิศ): ไปที่ไหน กี่ครั้ง ไปทำอะไร วันไหน — นับจากรายการ "ถึง" */
   const g = new Map(), dm = d => +d.slice(8,10)+'/'+ +d.slice(5,7);
   c.rows.forEach(r => {
     const e = r.e, p = String(e.place || '').trim();
-    if (e.type !== 'arrive' || !p) return;
-    r.work.split(', ').map(x => x.trim()).filter(x => x && x !== 'กลับสาขา/ออฟฟิศ').forEach(d => {
-      if (!g.has(d)) g.set(d, { n:0, pl:new Map() });
-      const o = g.get(d); o.n++;
-      if (!o.pl.has(p)) o.pl.set(p, []);
-      const ds = o.pl.get(p); if (!ds.includes(dm(e.date))) ds.push(dm(e.date));
-    });
+    if (e.type !== 'arrive' || !p || isOffice(p)) return;
+    const k = p.toLowerCase().replace(/\s+/g, ' ');
+    if (!g.has(k)) g.set(k, { place:p, n:0, work:new Map(), days:[] });
+    const o = g.get(k); o.n++;
+    if (!o.days.includes(dm(e.date))) o.days.push(dm(e.date));
+    String(r.work || e.detail || '').split(',').map(x => x.trim()).filter(x => x && x !== 'กลับสาขา/ออฟฟิศ').forEach(w => o.work.set(w, (o.work.get(w) || 0) + 1));
   });
-  return [...g].map(([d, o], i) => (i+1)+'. '+d+' ('+o.n+' ครั้ง): '+[...o.pl].map(([p, ds]) => p+' ['+ds.join(', ')+']').join(' · ')).join('\n');
+  return [...g.values()].sort((a, b) => b.n - a.n || a.place.localeCompare(b.place, 'th'));
+}
+function autoWork(c){
+  return placeSummary(c).map((o, i) => (i+1)+'. '+o.place+' ('+o.n+' ครั้ง)'
+    + (o.work.size ? ': '+[...o.work].map(([w, n]) => w+(n > 1 ? ' ×'+n : '')).join(', ') : '')
+    + ' ['+o.days.join(', ')+']').join('\n');
+}
+function placeTable(c){
+  const L = placeSummary(c);
+  if (!L.length) return '';
+  return '<div class="card"><b>สรุปสถานที่ที่เดินทางไป</b> <span class="hint">(ไม่รวมออฟฟิศ · '+L.length+' แห่ง · '+L.reduce((a, o) => a + o.n, 0)+' ครั้ง)</span>'
+    + '<div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr><th>#</th><th>สถานที่</th><th class="n">ครั้ง</th><th>ไปทำอะไร</th><th>วันที่</th></tr></thead><tbody>'
+    + L.map((o, i) => '<tr><td>'+(i+1)+'</td><td>'+esc(o.place)+'</td><td class="n">'+o.n+'</td><td>'+esc([...o.work].map(([w, n]) => w+(n > 1 ? ' ×'+n : '')).join(', ') || '-')+'</td><td>'+esc(o.days.join(', '))+'</td></tr>').join('')
+    + '</tbody></table></div></div>';
 }
 function vInfo(plate, rows){
   const last = [...rows].reverse().find(r => r.e.driver)?.e || {};
@@ -693,7 +706,8 @@ function renderRep(){
     + [['เลขไมล์ต้นเดือน',fmt(c.start)],['เลขไมล์ปลายเดือน',fmt(c.end)],['ระยะทางรวม (กม.)',fmt(c.total)],['จำนวน Job Order',c.jobs+' Job'],
        ['น้ำมันที่เติม (ลิตร)',fmt(c.liters,2)],['ค่าน้ำมันรวม (บาท)',fmt(c.fuelAmt,2)],['จำนวนครั้งที่เติม',c.fuelCount+' ครั้ง'],['ค่าใช้จ่ายอื่น (บาท)',fmt(c.otherExp,2)],['เงินสดที่ต้องเบิก (บาท)',fmt(c.cashTotal,2)],['เติมด้วยเงินสด (บาท)',fmt(c.fuelCash,2)]]
       .map(([l,x]) => '<div><span>'+l+'</span><b>'+x+'</b></div>').join('') + '</div>'
-    + (c.flagCount ? '<div class="warn">มี '+c.flagCount+' จุดที่ควรตรวจสอบ (ดูป้ายสีส้มด้านล่าง) ก่อนส่งสำนักงานใหญ่</div>' : '') + '</div>';
+    + (c.flagCount ? '<div class="warn">มี '+c.flagCount+' จุดที่ควรตรวจสอบ (ดูป้ายสีส้มด้านล่าง) ก่อนส่งสำนักงานใหญ่</div>' : '') + '</div>'
+    + placeTable(c);
   if (document.activeElement !== $('#rWork')) $('#rWork').value = m.edited && m.work != null ? m.work : autoWork(c);
   if (document.activeElement !== $('#rRemark')) $('#rRemark').value = m.remark || '';
   const g = groupDays(c), rev = isRev();
