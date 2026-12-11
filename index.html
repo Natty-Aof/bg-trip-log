@@ -225,6 +225,7 @@ nav button[hidden],.acts[hidden]{display:none}
     <button id="xlsBtn" class="primary" type="button">ดาวน์โหลด Excel</button>
     <button id="prtBtn" type="button">พิมพ์ / PDF</button>
   </div>
+  <div id="apAllBox"></div>
   <h2>รายละเอียดรายวัน</h2>
   <div id="dayBox"></div>
 </section>
@@ -486,13 +487,11 @@ function vInfo(plate, rows){
 const SIGM = '0000-00', sigKey = code => 'sig|'+code+'|'+SIGM;
 const sigOf = code => code && S.meta[sigKey(code)] && S.meta[sigKey(code)].img || '';
 const codeByName = n => ((S.users || []).find(u => u.name === n) || {}).code || '';
-function bossSig(plate, g, v){
-  /* ลายเซ็นผู้บังคับบัญชาในแบบสรุป: ขึ้นเมื่อทุกวันในช่วงรายงานได้รับการรับรองแล้ว */
-  const ds = Object.keys(g); if (!ds.length) return {};
-  const ap = ds.map(d => appr(plate, d)); if (ap.some(a => !a)) return {};
-  const code = codeByName(v.boss) || ap[ap.length-1].code, img = sigOf(code); if (!img) return {};
-  const last = ap.map(a => a.at || '').sort().pop();
-  return { img, code, name: v.boss || ap[ap.length-1].name, date: last ? thDate(last.slice(0,10)) : '' };
+const mcKey = (plate, k) => 'mcert|'+plate+'|'+k+(isMonthKey(k) ? '' : '|'+k.slice(-10,-3));
+function bossSig(plate, g, v, k){
+  /* ลายเซ็นในช่อง "ผู้ตรวจสอบระดับผู้จัดการขึ้นไป" ของแบบสรุป: มาจากการกด "รับรองทั้งหมด" โดยผู้จัดการ */
+  const mc = S.meta[mcKey(plate, k || repSel().ym)]; if (!mc) return {};
+  return { img: sigOf(mc.code), code: mc.code, name: mc.name, date: mc.at ? thDate(mc.at.slice(0,10)) : '' };
 }
 const litTxt = e => num(e.liters) > 0 ? ' (เติม '+fmt(e.liters,2)+' ลิตร)' : '';
 const appr = (plate, date) => S.meta['appr|'+plate+'|'+date];
@@ -740,6 +739,14 @@ function renderRep(){
   if (document.activeElement !== $('#rWork')) $('#rWork').value = m.edited && m.work != null ? m.work : autoWork(c);
   if (document.activeElement !== $('#rRemark')) $('#rRemark').value = m.remark || '';
   const g = groupDays(c), rev = isRev();
+  const pend = Object.keys(g).filter(d => !appr(plate, d)).length, mc = S.meta[mcKey(plate, ym)], mgr = isAdmin() || (me() && me().name === v.boss);
+  $('#apAllBox').innerHTML = !rev || !Object.keys(g).length ? '' : '<div class="card"><b>การรับรอง</b><div class="m hint">'
+    + (pend ? 'ยังไม่รับรอง '+pend+' วัน จากทั้งหมด '+Object.keys(g).length+' วัน' : 'รับรองรายวันครบทุกวันแล้ว')
+    + (mc ? ' · แบบสรุปรับรองโดย '+esc(mc.name)+' ('+thDate(mc.at.slice(0,10))+')' : mgr ? ' · แบบสรุปยังไม่ได้รับรอง' : '')+'</div>'
+    + '<div class="row2" style="margin-top:8px">'
+    + ((pend || (mgr && !mc)) ? '<button type="button" class="primary" id="apAll">รับรองทั้งหมด'+(mgr?' (รายวัน + แบบสรุป)':' ('+pend+' วัน)')+'</button>' : '')
+    + (mc && mgr ? '<button type="button" id="apMcUndo">ยกเลิกรับรองแบบสรุป</button>' : '')
+    + '</div>' + (sigOf(me() && me().code) ? '' : '<p class="hint">ยังไม่มีลายเซ็นของคุณ — ตั้งได้ที่แท็บตั้งค่า</p>') + '</div>';
   $('#dayBox').innerHTML = Object.keys(g).sort().map(d => {
     const a = appr(plate, d), km = g[d].reduce((s, r) => s + (r.e.type === 'arrive' && r.dist > 0 ? r.dist : 0), 0);
     return '<div class="day"><h3><span>'+thDate(d)+' · '+fmt(km)+' กม.'+(dayDrv(g[d]).length?' · '+esc(dayDrv(g[d]).join(', ')):'')+'</span><span>'+(a ? 'รับรองโดย '+esc(a.name) : 'ยังไม่รับรอง')
@@ -894,12 +901,12 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
   put('A'+r, 'การรับรองข้อมูล', { font:{ bold:true } }); r += 1;
   const sig = (rr, a, d, o) => { sm.mergeCells('A'+rr+':C'+rr); sm.mergeCells('D'+rr+':F'+rr); put('A'+rr, a, o); put('D'+rr, d, o); };
   sig(r, 'ผู้จัดทำข้อมูล (Admin)', 'ผู้ตรวจสอบระดับผู้จัดการขึ้นไป', { font:{ bold:true } });
-  const bsx = bossSig(v.plate, groupDays(c), v), bid = bsx.img ? imgOf(bsx.code) : null;
+  const bsx = bossSig(v.plate, groupDays(c), v, ym), bid = bsx.img ? imgOf(bsx.code) : null;
   if (bid != null) { sm.getRow(r+1).height = 48; sm.addImage(bid, { tl:{ col:3.2, row:r+0.1 }, ext:{ width:160, height:56 } }); }
   r += 3;
   sig(r, 'ลงชื่อ ......................................', 'ลงชื่อ ......................................'); r += 2;
-  if (bsx.img) put('D'+(r-2), 'ลงชื่อ ......................................  ('+bsx.name+')');
-  sig(r, 'วันที่ ........./........./.........', 'วันที่ '+(bsx.img ? bsx.date : '........./........./.........')); r += 2;
+  if (bsx.name) put('D'+(r-2), 'ลงชื่อ ......................................  ('+bsx.name+')');
+  sig(r, 'วันที่ ........./........./.........', 'วันที่ '+(bsx.name ? bsx.date : '........./........./.........')); r += 2;
   sm.mergeCells('D'+r+':F'+r); put('D'+r, 'สรุปจาก '+FORM_REF, { font:{ size:8 }, al:{ horizontal:'right' } });
   return wb;
 }
@@ -917,7 +924,7 @@ function printForms(){
       + '<td>'+esc(rowDrv(r))+'</td><td>'+(a?(i===0&&sigOf(a.code)?'<img class="sg" src="'+sigOf(a.code)+'" alt="">':'')+esc(a.name):'<span style="color:#999">รอรับรอง</span>')+'</td></tr>'; }));
   const work = $('#rWork').value.split('\n').filter(s => s.trim());
   while (work.length < 8) work.push('');
-  const bs = bossSig(plate, g, v);
+  const bs = bossSig(plate, g, v, ym);
   $('#printArea').innerHTML =
     '<div class="pg"><h1>รายงานการปฏิบัติงานประจำวัน</h1><div class="hd"><span>เลขทะเบียน : <b>'+esc(v.plateLbl)+'</b></span><span>ฝ่าย / สาขา : <b>'+esc(v.branch)+'</b></span><span>จำนวนเบิกเงิน : <b>'+(c.cashTotal?fmt(c.cashTotal,2):'-')+'</b> บาท</span><span>'+periodLbl(ym)+' : <b>'+thMonth(ym)+'</b></span></div>'
     + '<table><thead><tr><th rowspan="2">วันที่</th><th rowspan="2">เวลา</th><th rowspan="2">สถานที่</th><th rowspan="2">เวลารวม</th><th rowspan="2">รายละเอียดการทำงาน</th><th rowspan="2">เลขที่ JOB</th><th rowspan="2">เลขไมล์</th><th rowspan="2">ระยะทางรวม</th><th colspan="8">รายละเอียดค่าใช้จ่าย</th><th rowspan="2">ผู้ปฏิบัติงาน</th><th rowspan="2">ผู้ตรวจสอบ<br>(ระดับผู้จัดการขึ้นไป)</th></tr>'
@@ -932,7 +939,7 @@ function printForms(){
     + '<tr><td>ปริมาณน้ำมันที่เติมรวม (ลิตร)</td><td class="c"><b>'+fmt(c.liters,2)+'</b></td><td>ค่าใช้จ่ายน้ำมันรวม (บาท)</td><td class="r"><b>'+fmt(c.fuelAmt,2)+'</b></td></tr>'
     + '<tr><td>จำนวนครั้งที่เติมน้ำมัน</td><td class="c"><b>'+c.fuelCount+' ครั้ง</b></td><td>ค่าใช้จ่ายอื่นรวม (บาท)</td><td class="r"><b>'+fmt(c.otherExp,2)+'</b></td></tr></table>'
     + '<p><b><u>สรุปผลการปฏิบัติงานประจำเดือน</u></b><br><b>ลักษณะงาน/ภารกิจหลักที่ดำเนินการ</b></p><div class="work">'+work.map(w => '<div>'+esc(w)+'</div>').join('')+'</div>'
-    + '<p><b>หมายเหตุ :</b> '+esc($('#rRemark').value)+'</p><p><b>การรับรองข้อมูล</b></p><div class="sign"><div><b>ผู้จัดทำข้อมูล (Admin)</b><br><br><br>ลงชื่อ ..................................<br><br>วันที่ ......./......./.......</div><div><b>ผู้ตรวจสอบระดับผู้จัดการขึ้นไป</b>'+(bs.img?'<img class="sgb" src="'+bs.img+'" alt="">':'<br><br><br>')+'ลงชื่อ ..................................'+(bs.img?'<br>('+esc(bs.name)+')':'')+'<br><br>วันที่ '+(bs.img?bs.date:'......./......./.......')+'</div></div></div>';
+    + '<p><b>หมายเหตุ :</b> '+esc($('#rRemark').value)+'</p><p><b>การรับรองข้อมูล</b></p><div class="sign"><div><b>ผู้จัดทำข้อมูล (Admin)</b><br><br><br>ลงชื่อ ..................................<br><br>วันที่ ......./......./.......</div><div><b>ผู้ตรวจสอบระดับผู้จัดการขึ้นไป</b>'+(bs.img?'<img class="sgb" src="'+bs.img+'" alt="">':'<br><br><br>')+'ลงชื่อ ..................................'+(bs.name?'<br>('+esc(bs.name)+')':'')+'<br><br>วันที่ '+(bs.name?bs.date:'......./......./.......')+'</div></div></div>';
   setTimeout(() => window.print(), 50);
 }
 
@@ -1226,6 +1233,14 @@ document.addEventListener('click', ev => {
     else { if (!isRev()) return; setMeta(k, { name:me().name, code:me().code, at:new Date().toISOString() }); }
     renderRep(); sync();
   }
+  if (t.id === 'apAll') {
+    if (!isRev()) return;
+    const { plate, ym } = repSel(), c = compute(plate, ym), v = vInfo(plate, c.rows), stamp = { name:me().name, code:me().code, at:new Date().toISOString() };
+    let n = 0; Object.keys(groupDays(c)).forEach(d => { const k = 'appr|'+plate+'|'+d; if (!S.meta[k]) { setMeta(k, stamp); n++; } });
+    const mgr = isAdmin() || me().name === v.boss; if (mgr) setMeta(mcKey(plate, ym), stamp);
+    renderRep(); sync(); toast('รับรองแล้ว '+n+' วัน'+(mgr ? ' และแบบสรุปประจำเดือน' : ''));
+  }
+  if (t.id === 'apMcUndo') { const { plate, ym } = repSel(); setMeta(mcKey(plate, ym), null); renderRep(); sync(); }
 });
 F('vehAdd').addEventListener('click', () => { readVehRows(); vehDraft.push({ plate:'', branch:(me() && me().branch) || 'ภูเก็ต', keeper:'', boss:'', bank:'' }); drawVehRows(); const ins = document.querySelectorAll('#vehRows [data-k=plate]'); ins[ins.length-1].focus(); });
 F('vehSave').addEventListener('click', saveVehicles);
