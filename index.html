@@ -851,7 +851,7 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
       row.values = [ i === 0 ? thDate(d) : '', e.time, (e.type === 'depart' ? 'ออกจาก ' : 'ถึง ')+e.place, r.dur != null ? hm(r.dur) : '',
         (r.work || e.detail || '') + litTxt(e), e.jobNo || '', num(e.mileage), showDist ? r.dist : '',
         num(e.fuelFleet) || '', num(e.fuelCash) || '', num(e.toll) || '', num(e.fine) || '', num(e.water) || '', num(e.elec) || '', num(e.lodge) || '',
-        num(e.other) ? num(e.other) : '', rowDrv(r), apprFn(d) ? apprFn(d).name : 'รอรับรอง',
+        num(e.other) ? num(e.other) : '', rowDrv(r), i === 0 ? (apprFn(d) ? apprFn(d).name : 'รอรับรอง') : '',
         hasGps(e) ? { text:(+e.lat).toFixed(5)+', '+(+e.lng).toFixed(5), hyperlink:'https://maps.google.com/?q='+(+e.lat)+','+(+e.lng) } : 'ไม่มีพิกัด' ];
       for (let k = 1; k <= 19; k++) box(row.getCell(k), { fmt: k === 7 || k === 8 ? '#,##0' : k >= 9 && k <= 16 ? '#,##0.00' : undefined, al:{ horizontal: k <= 2 || k === 4 || k === 6 ? 'center' : k >= 7 && k <= 16 ? 'right' : 'left' } });
       if (num(e.other) && e.otherNote) row.getCell(16).note = e.otherNote;
@@ -860,6 +860,7 @@ function buildWorkbook(ExcelJS, c, v, ym, workTxt, remark, apprFn){
       const ap = apprFn(d), iid = i === 0 && ap ? imgOf(ap.code) : null;
       if (iid != null) { row.height = 40; row.getCell(18).alignment = { vertical:'bottom', wrapText:true }; ws.addImage(iid, { tl:{ col:17.05, row:rn-1+0.05 }, ext:{ width:96, height:30 } }); }
       if (i === list.length-1) for (let k = 1; k <= 19; k++) row.getCell(k).border = Object.assign({}, B, { bottom:{ style:'medium' } });
+      if (i === list.length-1 && list.length > 1) { ws.mergeCells('R'+(rn-i)+':R'+rn); ws.getCell('R'+(rn-i)).alignment = { vertical:'bottom', horizontal:'center', wrapText:true }; }
       rn++;
     });
   });
@@ -922,7 +923,7 @@ function printForms(){
   Object.keys(g).sort().forEach(d => g[d].forEach((r, i) => { const e = r.e, a = appr(plate, d), last = i === g[d].length-1;
     rows += '<tr><td class="c">'+(i?'':thDate(d))+'</td><td class="c">'+esc(e.time)+'</td><td>'+(e.type==='depart'?'ออกจาก ':'ถึง ')+esc(e.place)+'</td><td class="c">'+(r.dur!=null?hm(r.dur):'')+'</td><td>'+esc(r.work||e.detail||'')+'</td><td class="c">'+esc(e.jobNo||'')+'</td><td class="r">'+fmt(e.mileage)+'</td><td class="r">'+(r.dist!=null&&(e.type==='arrive'||r.dist)?fmt(r.dist):'')+'</td>'
       + ['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<td class="r">'+m2(num(e[k]))+((k==='fuelFleet'||k==='fuelCash') && num(e[k]) && num(e.liters) ? '<br><small>('+fmt(e.liters,2)+' ลิตร)</small>' : '')+'</td>').join('')
-      + '<td>'+esc(rowDrv(r))+'</td><td>'+(a?(i===0&&sigOf(a.code)?'<img class="sg" src="'+sigOf(a.code)+'" alt=""><span class="sgn">'+esc(a.name)+'</span>':esc(a.name)):'<span style="color:#999">รอรับรอง</span>')+'</td></tr>'; }));
+      + '<td>'+esc(rowDrv(r))+'</td>'+(i ? '' : '<td rowspan="'+g[d].length+'" style="vertical-align:middle;text-align:center">'+(a?(sigOf(a.code)?'<img class="sg" src="'+sigOf(a.code)+'" alt="">':'')+'<span class="sgn">'+esc(a.name)+'<br>'+thDate(String(a.at||d).slice(0,10))+'</span>':'<span style="color:#999">รอรับรอง</span>')+'</td>')+'</tr>'; }));
   const work = $('#rWork').value.split('\n').filter(s => s.trim());
   while (work.length < 8) work.push('');
   const bs = bossSig(plate, g, v, ym);
