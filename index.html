@@ -129,6 +129,7 @@ nav button[hidden],.acts[hidden]{display:none}
     <p class="hint">บันทึกการใช้รถ FM-HR-043 · Beyond Green</p>
     <label>สาขา</label>
     <div class="seg" id="lBranch" style="grid-template-columns:repeat(auto-fit,minmax(0,1fr));margin-top:4px"></div>
+    <div id="lStaffBox">
     <label>ชื่อพนักงาน<select id="lUser"></select></label>
     <div id="lPinBox">
       <label>รหัส PIN<input id="lPin" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></label>
@@ -138,9 +139,17 @@ nav button[hidden],.acts[hidden]{display:none}
       <label>ตั้งรหัส PIN<input id="lNew1" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
       <label>ยืนยันรหัส PIN<input id="lNew2" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
     </div>
+    </div>
+    <div id="lGuestBox" hidden>
+      <p class="hint">สำหรับคนที่มายืมใช้รถชั่วคราว ไม่ต้องมีรหัส ใช้ได้ถึงเที่ยงคืนของวันนี้ พรุ่งนี้ใช้ต่อให้กรอกใหม่อีกครั้ง</p>
+      <label>ชื่อ-นามสกุล<input id="gName" autocomplete="name" placeholder="เช่น สมชาย ใจดี"></label>
+      <label>เบอร์โทรศัพท์<input id="gPhone" type="tel" inputmode="numeric" maxlength="12" autocomplete="tel" placeholder="08xxxxxxxx"></label>
+      <label>หน่วยงาน<input id="gOrg" value="สำนักงานใหญ่" maxlength="40"></label>
+    </div>
     <p class="hint bad" id="lErr"></p>
     <button id="lGo" class="primary" type="button">เข้าสู่ระบบ</button>
-    <p class="hint">ลืมรหัส ให้แจ้งผู้จัดการเพื่อรีเซ็ต</p>
+    <button id="lGuest" class="ghost" type="button" style="width:100%;margin-top:10px">ผู้ใช้รถชั่วคราว (ไม่มีชื่อในรายการ)</button>
+    <p class="hint" id="lForgot">ลืมรหัส ให้แจ้งผู้จัดการเพื่อรีเซ็ต</p>
   </div>
 </div>
 <header class="top">
@@ -395,7 +404,7 @@ const isRev = () => ['rev','admin'].includes(role());            // รับร
 const isStaff = () => ['clerk','rev','admin'].includes(role());  // ดูรายงานทั้งสาขา / พิมพ์ / แดชบอร์ด
 const REGIONS = { 'หัวหิน':'หัวหิน' }; /* สาขาที่ไม่อยู่ในนี้ = ภาคใต้ */
 const regionOf = b => REGIONS[b] || 'ภาคใต้';
-const ROLE_TH = { tech:'ช่าง/ผู้ขับ', clerk:'แอดมินสาขา', rev:'หัวหน้า/ผู้ตรวจสอบ', admin:'ผู้จัดการเขต (ทุกสาขา)' };
+const ROLE_TH = { tech:'ช่าง/ผู้ขับ', clerk:'แอดมินสาขา', rev:'หัวหน้า/ผู้ตรวจสอบ', admin:'ผู้จัดการเขต (ทุกสาขา)', guest:'ผู้ใช้รถชั่วคราว (ใช้ได้ถึงเที่ยงคืนวันนี้)' };
 const myBranch = () => (me() && me().branch) || '';
 const inMyBranch = br => isAdmin() || !myBranch() || !br || br === myBranch();
 const entryBranch = e => e.branch || ((S.vehicles || []).find(v => v.plate === e.plate) || {}).branch || '';
@@ -1061,7 +1070,7 @@ function showLogin(msg){
   F('lBranch').innerHTML = brs.map(b => '<button type="button" data-lbr="'+esc(b)+'" class="'+(b===loginBr?'on':'')+'" style="min-height:48px;font-size:16px">'+esc(b)+'</button>').join('');
   fillLoginUsers();
   F('lErr').textContent = msg || ''; F('lPin').value = ''; F('lNew1').value = ''; F('lNew2').value = '';
-  setLoginMode(); $('#login').hidden = false;
+  setGuestMode(!!(S.lastGuest && S.lastLogin && !S.lastLogin.code)); $('#login').hidden = false;
 }
 let loginBr = '';
 const BR_ORDER = b => { const i = ['ภูเก็ต','สมุย','กระบี่','หัวหิน'].indexOf(b); return i < 0 ? 9 : i; };
@@ -1071,7 +1080,31 @@ function fillLoginUsers(){
   if (S.lastLogin && list.some(e => e[0] === S.lastLogin.code)) F('lUser').value = S.lastLogin.code;
   setLoginMode();
 }
+let guestMode = false;
+function setGuestMode(on){
+  guestMode = on;
+  F('lStaffBox').hidden = on; F('lGuestBox').hidden = !on; F('lForgot').hidden = on;
+  F('lGuest').textContent = on ? 'กลับไปเลือกชื่อพนักงาน' : 'ผู้ใช้รถชั่วคราว (ไม่มีชื่อในรายการ)';
+  F('lErr').textContent = '';
+  if (on) { const g = S.lastGuest || {}; F('gName').value = g.name || ''; F('gPhone').value = g.phone || ''; F('gOrg').value = g.org || 'สำนักงานใหญ่'; F('lGo').textContent = 'เข้าใช้งานชั่วคราว'; }
+  else setLoginMode();
+}
+async function guestLogin(){
+  const name = F('gName').value.replace(/\s+/g, ' ').trim(), phone = F('gPhone').value.replace(/\D/g, ''), org = F('gOrg').value.trim() || 'สำนักงานใหญ่';
+  if (name.length < 4 || name.indexOf(' ') < 0) { F('lErr').textContent = 'กรอกชื่อและนามสกุล (เว้นวรรคระหว่างชื่อกับนามสกุล)'; return; }
+  if (!/^0\d{8,9}$/.test(phone)) { F('lErr').textContent = 'กรอกเบอร์โทรศัพท์ให้ถูกต้อง'; return; }
+  if (!S.settings.api) { F('lErr').textContent = 'ยังไม่ได้เชื่อมระบบกลาง'; return; }
+  F('lGo').disabled = true;
+  try {
+    const r = await fetch(S.settings.api, { method:'POST', body: JSON.stringify({ action:'guest', name, phone, org, branch: loginBr }), headers:{'Content-Type':'text/plain;charset=utf-8'} });
+    const j = await r.json();
+    if (!j.ok) { F('lErr').textContent = LOGIN_ERR[j.error] || ('เข้าใช้งานไม่สำเร็จ: '+j.error); return; }
+    S.auth = { token:j.token, user:j.user }; S.lastGuest = { name, phone, org }; S.lastLogin = { code:'', br: loginBr }; save(); afterLogin();
+  } catch (e) { F('lErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'; }
+  finally { F('lGo').disabled = false; }
+}
 function setLoginMode(){
+  if (guestMode) return;
   const u = (S.users || []).find(x => x.code === F('lUser').value);
   loginMode = u && u.hasPin === false ? 'new' : 'pin';
   F('lPinBox').hidden = loginMode === 'new'; F('lNewBox').hidden = loginMode !== 'new';
@@ -1082,6 +1115,7 @@ async function loadUsers(){
   try { const j = await (await fetch(S.settings.api+'?action=users')).json(); if (j.ok) { S.users = j.users; if (j.vehicles) S.vehicles = j.vehicles; save(); fillEmpLists(); fillPlates(); renderLog(); } } catch (e) {}
 }
 async function doLogin(){
+  if (guestMode) return guestLogin();
   const code = F('lUser').value; F('lErr').textContent = '';
   if (!code) { F('lErr').textContent = 'เลือกชื่อก่อน'; return; }
   if (!S.settings.api) {
@@ -1109,7 +1143,7 @@ async function doLogin(){
   } catch (e) { F('lErr').textContent = 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'; }
   finally { F('lGo').disabled = false; }
 }
-const LOGIN_ERR = { BADPIN:'รหัส PIN ไม่ถูกต้อง', LOCKED:'ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 10 นาที', NOPIN:'ยังไม่ได้ตั้งรหัส — ตั้งรหัสใหม่ด้านล่าง', HASPIN:'บัญชีนี้ตั้งรหัสไว้แล้ว', NOUSER:'ไม่พบชื่อนี้ในระบบ', INACTIVE:'บัญชีนี้ถูกปิดใช้งาน' };
+const LOGIN_ERR = { BADPIN:'รหัส PIN ไม่ถูกต้อง', LOCKED:'ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 10 นาที', NOPIN:'ยังไม่ได้ตั้งรหัส — ตั้งรหัสใหม่ด้านล่าง', HASPIN:'บัญชีนี้ตั้งรหัสไว้แล้ว', NOUSER:'ไม่พบชื่อนี้ในระบบ', INACTIVE:'บัญชีนี้ถูกปิดใช้งาน — ติดต่อแอดมินสาขา', GNAME:'กรอกชื่อและนามสกุล', GPHONE:'เบอร์โทรศัพท์ไม่ถูกต้อง', GBRANCH:'เลือกสาขาที่ยืมรถก่อน' };
 function navRoles(){ document.querySelector('nav [data-tab=dash]').hidden = !isStaff(); }
 function afterLogin(){ navRoles(); fillEmpLists(); fillPlates(); $('#login').hidden = true; toast('สวัสดี '+me().name); resetForm(); renderLog(); sync(); }
 function logout(){ showTab('log'); if (S.entries.some(e => !e.synced) && !confirm('ยังมีรายการที่ยังไม่ได้ส่งเข้าระบบ ออกจากระบบตอนนี้ รายการจะยังอยู่ในเครื่องนี้ ต้องการออกไหม?')) return; S.auth = null; save(); navRoles(); showLogin(); }
@@ -1159,7 +1193,7 @@ function fillSettings(){ fillEmpLists(); fillSig(); fillPinBox();
 /* ===== รหัส PIN ===== */
 const PIN_ERR = { BADPIN:'รหัสเดิมไม่ถูกต้อง', FORBIDDEN:'ไม่มีสิทธิ์รีเซ็ตรหัสของคนนี้', NOUSER:'ไม่พบพนักงาน', 'unknown action':'ระบบหลังบ้านยังไม่ได้อัปเดต' };
 function fillPinBox(){
-  const ok = !!(me() && S.settings.api);
+  const ok = !!(me() && S.settings.api && role() !== 'guest');
   F('pinBox').hidden = !ok;
   const can = ok && (isAdmin() || role() === 'rev');
   F('rstBox').hidden = !can; if (!can) return;
@@ -1170,7 +1204,7 @@ function fillPinBox(){
 /* ===== ลายเซ็น ===== */
 function fillSig(){
   const card = F('sigCard'); if (!card) return;
-  card.hidden = !me() || !S.settings.api;
+  card.hidden = !me() || !S.settings.api || role() === 'guest';
   if (card.hidden) return;
   const sel = F('sgUser'), cur = sel.value || me().code;
   const list = isAdmin() ? (S.users || []).slice().sort((a, b) => (sigOf(b.code) ? 1 : 0) - (sigOf(a.code) ? 1 : 0) || String(a.branch).localeCompare(String(b.branch)) || a.name.localeCompare(b.name, 'th')) : [me()];
@@ -1244,6 +1278,7 @@ F('spOk').addEventListener('click', () => {
 });
 F('fWith').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); addWith(); } });
 F('lUser').addEventListener('change', setLoginMode);
+F('lGuest').addEventListener('click', () => setGuestMode(!guestMode));
 F('lBranch').addEventListener('click', ev => { const b = ev.target.closest('[data-lbr]'); if (!b) return; loginBr = b.dataset.lbr; document.querySelectorAll('#lBranch button').forEach(x => x.classList.toggle('on', x === b)); fillLoginUsers(); });
 F('lGo').addEventListener('click', doLogin);
 ['lPin','lNew2'].forEach(i => F(i).addEventListener('keydown', ev => { if (ev.key === 'Enter') doLogin(); }));
