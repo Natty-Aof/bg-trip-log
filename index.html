@@ -111,6 +111,9 @@ nav button[hidden],.acts[hidden]{display:none}
   .pg h1{font-size:16px;text-align:center;margin:0 0 6px}
   .pg .hd{display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px}
   .pg .ft{text-align:right;margin-top:6px}
+  .pg table.dl tr.ref td{border:none!important;padding:4px 0 0;background:none;font-size:10px}
+  .pg table.dl tr.ref td span{float:left;color:#555}
+  .pg table.dl tr.ref td b{float:right}
   .pg .work div{border-bottom:1px dashed #000;padding:4px 0;min-height:22px}
   .pg .sign{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px}
   .pg img.sg{display:block;height:34px;width:100%;object-fit:contain;object-position:center;margin:0 auto 6px}
@@ -955,9 +958,9 @@ function printForms(){
   const bs = bossSig(plate, g, v, ym);
   $('#printArea').innerHTML =
     '<div class="pg"><h1>รายงานการปฏิบัติงานประจำวัน</h1><div class="hd"><span>เลขทะเบียน : <b>'+esc(v.plateLbl)+'</b></span><span>ฝ่าย / สาขา : <b>'+esc(v.branch)+'</b></span><span>จำนวนเบิกเงิน : <b>'+(c.cashTotal?fmt(c.cashTotal,2):'-')+'</b> บาท</span><span>'+periodLbl(ym)+' : <b>'+thMonth(ym)+'</b></span></div>'
-    + '<table class="dl"><colgroup><col style="width:5.5%"><col style="width:4%"><col style="width:12%"><col style="width:4%"><col style="width:12%"><col style="width:7%"><col style="width:5.5%"><col style="width:4.5%"><col style="width:6%"><col style="width:5.5%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:3%"><col style="width:3%"><col style="width:3%"><col style="width:3%"><col style="width:7%"><col style="width:8%"></colgroup><tfoot><tr class="sp"><td colspan="18"></td></tr></tfoot><thead><tr class="sp"><td colspan="18" style="height:6mm"></td></tr><tr><th rowspan="2">วันที่</th><th rowspan="2">เวลา</th><th rowspan="2">สถานที่</th><th rowspan="2">เวลารวม</th><th rowspan="2">รายละเอียดการทำงาน</th><th rowspan="2">เลขที่ JOB</th><th rowspan="2">เลขไมล์</th><th rowspan="2">ระยะทางรวม</th><th colspan="8">รายละเอียดค่าใช้จ่าย</th><th rowspan="2">ผู้ปฏิบัติงาน</th><th rowspan="2">ผู้ตรวจสอบ<br>(ระดับผู้จัดการขึ้นไป)</th></tr>'
+    + '<table class="dl"><colgroup><col style="width:5.5%"><col style="width:4%"><col style="width:12%"><col style="width:4%"><col style="width:12%"><col style="width:7%"><col style="width:5.5%"><col style="width:4.5%"><col style="width:6%"><col style="width:5.5%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:3%"><col style="width:3%"><col style="width:3%"><col style="width:3%"><col style="width:7%"><col style="width:8%"></colgroup><tfoot><tr class="ref"><td colspan="18"><span>เลขทะเบียน '+esc(v.plateLbl)+' · '+esc(thMonth(ym))+'</span><b>'+FORM_REF+'</b></td></tr><tr class="sp"><td colspan="18"></td></tr></tfoot><thead><tr class="sp"><td colspan="18" style="height:6mm"></td></tr><tr><th rowspan="2">วันที่</th><th rowspan="2">เวลา</th><th rowspan="2">สถานที่</th><th rowspan="2">เวลารวม</th><th rowspan="2">รายละเอียดการทำงาน</th><th rowspan="2">เลขที่ JOB</th><th rowspan="2">เลขไมล์</th><th rowspan="2">ระยะทางรวม</th><th colspan="8">รายละเอียดค่าใช้จ่าย</th><th rowspan="2">ผู้ปฏิบัติงาน</th><th rowspan="2">ผู้ตรวจสอบ<br>(ระดับผู้จัดการขึ้นไป)</th></tr>'
     + '<tr><th>เติมน้ำมัน Fleet Card</th><th>เติมน้ำมัน เงินสด</th><th>ค่าทางด่วน</th><th>ค่าปรับจราจร</th><th>ค่าน้ำ</th><th>ค่าไฟ</th><th>ค่าที่พัก</th><th>อื่นๆ</th></tr></thead><tbody>'+rows
-    + '<tr><th colspan="7">รวม</th><th class="r">'+fmt(c.total)+'</th>'+['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<th class="r">'+m2(c[k])+'</th>').join('')+'<th></th><th></th></tr></tbody></table><div class="ft">'+FORM_REF+'</div></div>'
+    + '<tr><th colspan="7">รวม</th><th class="r">'+fmt(c.total)+'</th>'+['fuelFleet','fuelCash','toll','fine','water','elec','lodge','other'].map(k => '<th class="r">'+m2(c[k])+'</th>').join('')+'<th></th><th></th></tr></tbody></table></div>'
     + '<div class="pg sum"><h1>แบบสรุปการใช้รถ การใช้น้ำมัน และผลการปฏิบัติงานประจำเดือน</h1><p><b>ข้อมูลประจำรถ</b></p><table>'
     + '<tr><td>ทะเบียนรถ</td><td><b>'+esc(v.plateLbl)+'</b></td><td>ฝ่าย/สาขา</td><td><b>'+esc(v.branch)+'</b></td><td>'+periodLbl(ym)+'</td><td><b>'+thMonth(ym)+'</b></td></tr>'
     + '<tr><td>ชื่อผู้ดูแลรถ</td><td><b>'+esc(v.driver)+'</b></td><td>ผู้บังคับบัญชา</td><td><b>'+esc(v.boss)+'</b></td><td>Fleet Card ธนาคาร</td><td><b>'+esc(v.bank)+'</b></td></tr></table>'
@@ -967,8 +970,12 @@ function printForms(){
     + '<tr><td>ปริมาณน้ำมันที่เติมรวม (ลิตร)</td><td class="c"><b>'+fmt(c.liters,2)+'</b></td><td>ค่าใช้จ่ายน้ำมันรวม (บาท)</td><td class="r"><b>'+fmt(c.fuelAmt,2)+'</b></td></tr>'
     + '<tr><td>จำนวนครั้งที่เติมน้ำมัน</td><td class="c"><b>'+c.fuelCount+' ครั้ง</b></td><td>ค่าใช้จ่ายอื่นรวม (บาท)</td><td class="r"><b>'+fmt(c.otherExp,2)+'</b></td></tr></table>'
     + '<p><b><u>สรุปผลการปฏิบัติงานประจำเดือน</u></b><br><b>ลักษณะงาน/ภารกิจหลักที่ดำเนินการ</b></p><div class="work">'+work.map(w => '<div>'+esc(w)+'</div>').join('')+'</div>'
-    + '<p><b>หมายเหตุ :</b> '+esc($('#rRemark').value)+'</p><p><b>การรับรองข้อมูล</b></p><div class="sign"><div><b>ผู้จัดทำข้อมูล (Admin)</b><br><br><br>ลงชื่อ ..................................<br><br>วันที่ ......./......./.......</div><div><b>ผู้ตรวจสอบระดับผู้จัดการขึ้นไป</b>'+(bs.img?'<img class="sgb" src="'+bs.img+'" alt="">':'<br><br><br>')+'ลงชื่อ ..................................'+(bs.name?'<br>('+esc(bs.name)+')':'')+'<br><br>วันที่ '+(bs.name?bs.date:'......./......./.......')+'</div></div></div>';
-  setTimeout(() => window.print(), 50);
+    + '<p><b>หมายเหตุ :</b> '+esc($('#rRemark').value)+'</p><p><b>การรับรองข้อมูล</b></p><div class="sign"><div><b>ผู้จัดทำข้อมูล (Admin)</b><br><br><br>ลงชื่อ ..................................<br><br>วันที่ ......./......./.......</div><div><b>ผู้ตรวจสอบระดับผู้จัดการขึ้นไป</b>'+(bs.img?'<img class="sgb" src="'+bs.img+'" alt="">':'<br><br><br>')+'ลงชื่อ ..................................'+(bs.name?'<br>('+esc(bs.name)+')':'')+'<br><br>วันที่ '+(bs.name?bs.date:'......./......./.......')+'</div></div><div class="ft">สรุปจาก '+FORM_REF+'</div></div>';
+  setTimeout(() => {
+    let opened = false; const on = () => { opened = true; }; window.addEventListener('beforeprint', on, { once:true });
+    try { window.print(); } catch (e) {}
+    setTimeout(() => { window.removeEventListener('beforeprint', on); if (!opened && !document.hidden) alert('เบราว์เซอร์นี้เปิดหน้าพิมพ์ไม่ได้\n\nกดปุ่ม ⋮ มุมขวา แล้วเลือก "เปิดใน Chrome" (iPhone: เปิดใน Safari) แล้วเข้าระบบ กดพิมพ์ / PDF อีกครั้งค่ะ\n\nหรือกด "ดาวน์โหลด Excel" แทนก็ได้'); }, 1500);
+  }, 50);
 }
 
 /* ===== แดชบอร์ด ===== */
@@ -1373,8 +1380,21 @@ F('rRefresh').addEventListener('click', () => { if (!S.settings.api) toast('ย�
 F('rAuto').addEventListener('click', () => { const { plate, ym } = repSel(); if (!plate) return; $('#rWork').value = autoWork(compute(plate, ym)); const k = 'sum|'+plate+'|'+ym; setMeta(k, Object.assign({}, S.meta[k], { work: $('#rWork').value, edited: false })); sync(); });
 F('rWork').addEventListener('input', () => { saveSumMeta.typed = true; saveSumMeta(); });
 F('rRemark').addEventListener('input', saveSumMeta);
-F('xlsBtn').addEventListener('click', exportXlsx);
-F('prtBtn').addEventListener('click', printForms);
+/* เบราว์เซอร์ในแอป (LINE, Facebook ฯลฯ) พิมพ์/ดาวน์โหลดไฟล์ไม่ได้ → เปิดในเบราว์เซอร์ของเครื่องแทน */
+const inAppUA = () => /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|KAKAOTALK|; wv\)/i.test(navigator.userAgent);
+function needExtBrowser(){
+  if (!inAppUA()) return false;
+  if (/\bLine\//i.test(navigator.userAgent)) {
+    toast('กำลังเปิดในเบราว์เซอร์ของเครื่อง… เข้าระบบอีกครั้งแล้วกดพิมพ์/ดาวน์โหลดได้เลย');
+    const u = new URL(location.href); u.searchParams.set('openExternalBrowser', '1');
+    setTimeout(() => location.href = u.toString(), 600);
+  } else {
+    alert('หน้าที่เปิดจากในแอปแชท พิมพ์ PDF / ดาวน์โหลดไฟล์ไม่ได้\n\nกดปุ่ม ⋮ หรือ ··· มุมขวา แล้วเลือก "เปิดในเบราว์เซอร์" (Chrome/Safari) แล้วเข้าระบบอีกครั้งค่ะ');
+  }
+  return true;
+}
+F('xlsBtn').addEventListener('click', () => { if (!needExtBrowser()) exportXlsx(); });
+F('prtBtn').addEventListener('click', () => { if (!needExtBrowser()) printForms(); });
 window.addEventListener('online', () => sync());
 setInterval(() => { if (S.entries.some(e => !e.synced) || S.dirtyMeta.length) sync(); }, 60000);
 
